@@ -269,7 +269,7 @@ function createOrder(o) {
   const order = {
     id: 'o' + code, code, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     type: o.type, status: 'new', payment: o.payment || 'cash', source: o.source || 'cashier',
-    table: o.table || null, staffId: o.staffId || null, paid: !!o.paid,
+    table: o.table || null, staffId: o.staffId || null, shiftId: o.shiftId || null, paid: !!o.paid,
     customer: o.customer || { name: 'عميل', phone: '', address: '' },
     lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service
   };
