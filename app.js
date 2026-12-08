@@ -446,7 +446,7 @@ function pageReports() {
   const maxDay = Math.max.apply(null, daysArr.map(d => d.v).concat([1]));
   return `
     <div class="page-head">
-      <div><div class="page-title">التقارير</div><div class="page-sub">آخر ${days} يوم</div></div>
+      <div><div class="page-title">التقارير</div><div class="page-sub">آخر ${days} يوم · ${esc(branchName())}</div></div>
       <div class="seg">${[[1, 'اليوم'], [7, '٧ أيام'], [30, '٣٠ يوم']].map(r => `<button class="${UI.range === r[0] ? 'active' : ''}" data-act="range" data-id="${r[0]}">${r[1]}</button>`).join('')}</div>
     </div>
     <div class="kpis">
@@ -552,7 +552,7 @@ function pageStaff() {
   };
   return `
     <div class="page-head">
-      <div><div class="page-title">فريق العمل</div><div class="page-sub">${DB.staff.length} موظف · ${openShifts.length} شيفت مفتوح</div></div>
+      <div><div class="page-title">فريق العمل</div><div class="page-sub">${DB.staff.length} موظف · ${openShifts.length} شيفت مفتوح · ${esc(branchName())}</div></div>
       <div style="display:flex;gap:8px"><button class="btn" data-act="shiftOpen">بدء شيفت</button><button class="btn primary" data-act="staffNew">+ موظف</button></div>
     </div>
     <div class="card" style="margin-bottom:12px">
@@ -569,7 +569,7 @@ function pageStaff() {
       ${DB.staff.map(s => `<div class="row">
         <div class="row-main">
           <div class="row-name">${esc(s.name)} <span class="badge">${esc(s.role)}</span> ${s.active ? '' : '<span class="badge cancelled">موقوف</span>'}</div>
-          <div class="row-sub">${num(esc(s.phone))} · PIN ${esc(s.pin)} · ${esc(rolePerms[s.role] || '')}</div>
+          <div class="row-sub">${num(esc(s.phone))} · PIN ${esc(s.pin)} · ${esc(branchName(s.branchId))} · ${esc(rolePerms[s.role] || '')}</div>
         </div>
         <button class="switch ${s.active ? 'on' : ''}" data-act="staffToggle" data-id="${s.id}"></button>
         <button class="icon-btn" data-act="staffEdit" data-id="${s.id}" title="تعديل">${ic('pencil', 15)}</button>
