@@ -105,6 +105,7 @@ function renderShell() {
     </div>
     ${allowedPages().map(p => `<button class="side-link ${UI.page === p.id ? 'active' : ''}" data-act="go" data-id="${p.id}">${ic(p.icon, 18)}<span>${p.label}</span></button>`).join('')}
     <div class="side-foot">${UI.session ? esc(UI.session.name) + ' · ' + esc(UI.session.role) + ' — ' : ''}عرض تجريبي</div>
+    ${(DB.branches && DB.branches.length) ? `<div style="padding:6px 10px 2px"><select data-branch style="width:100%;padding:8px;border-radius:10px;border:1px solid #e7ddcf;background:#fff;font-family:inherit;font-size:13px">${DB.branches.map(b => `<option value="${b.id}" ${DB.branchId === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>` : ''}
     ${UI.session ? '<button class="side-link" data-act="logout">' + ic('gear', 18) + '<span>تسجيل الخروج</span></button>' : ''}`;
   const allowed = allowedPages().map(p => p.id);
   $('#tabbar').innerHTML = TABS.filter(id => allowed.includes(id)).map(id => {
@@ -163,9 +164,16 @@ function go(page) {
 }
 
 /* ===== pages ===== */
+function branchName(id) {
+  const b = (DB.branches || []).find(x => x.id === (id || DB.branchId));
+  return b ? b.name : 'الفرع الرئيسي';
+}
+function scopedOrders() {
+  return (DB.orders || []).filter(o => !o.branchId || !DB.branchId || o.branchId === DB.branchId);
+}
 function todayStats() {
   const start = new Date(); start.setHours(0, 0, 0, 0);
-  const list = DB.orders.filter(o => new Date(o.createdAt) >= start && o.status !== 'cancelled');
+  const list = scopedOrders().filter(o => new Date(o.createdAt) >= start && o.status !== 'cancelled');
   const sales = list.reduce((s, o) => s + o.total, 0);
   return {
     count: list.length,
@@ -249,7 +257,7 @@ function orderCard(o, compact) {
 
 function pageOrders() {
   const filters = [['all', 'الكل'], ['new', 'جديد'], ['preparing', 'في التحضير'], ['out', 'مع الدليفري'], ['delivered', 'تم التسليم'], ['cancelled', 'ملغي']];
-  const list = DB.orders.filter(o => UI.orderFilter === 'all' || o.status === UI.orderFilter).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const list = scopedOrders().filter(o => UI.orderFilter === 'all' || o.status === UI.orderFilter).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   return `
     <div class="page-head">
       <div><div class="page-title">الطلبات</div><div class="page-sub">${list.length} أوردر</div></div>
@@ -421,7 +429,7 @@ function topItems(orders) {
 function pageReports() {
   const days = UI.range;
   const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (days - 1));
-  const list = DB.orders.filter(o => new Date(o.createdAt) >= start && o.status !== 'cancelled');
+  const list = scopedOrders().filter(o => new Date(o.createdAt) >= start && o.status !== 'cancelled');
   const sales = list.reduce((s, o) => s + o.total, 0);
   const avg = list.length ? sales / list.length : 0;
   const byType = ['delivery', 'pickup', 'dinein'].map(t => ({ t, n: list.filter(o => o.type === t).length, v: list.filter(o => o.type === t).reduce((s, o) => s + o.total, 0) }));
@@ -483,7 +491,7 @@ function pageStock() {
       ${DB.stock.map(s => `<div class="row">
         <div class="row-main">
           <div class="row-name">${esc(s.name)} ${s.qty <= s.min ? '<span class="badge new">قرب يخلص</span>' : ''}</div>
-          <div class="row-sub">الحد الأدنى ${s.min} ${esc(s.unit)} · تكلفة الوحدة ${EGP(s.cost || 0)} ج.م · قيمة المخزون ${EGP(Math.round((Number(s.cost) || 0) * (Number(s.qty) || 0)))} ج.م</div>
+          <div class="row-sub">الحد الأدنى ${s.min} ${esc(s.unit)} · تكلفة الوحدة ${EGP(s.cost || 0)} · قيمة المخزون ${EGP(Math.round((Number(s.cost) || 0) * (Number(s.qty) || 0)))}</div>
         </div>
         <button class="btn sm" data-act="stockCost" data-id="${s.id}">تكلفة</button>
         <div class="qty"><button data-act="stockAdj" data-id="${s.id}" data-v="-1">−</button><span>${s.qty} ${esc(s.unit)}</span><button data-act="stockAdj" data-id="${s.id}" data-v="1">+</button></div>
@@ -673,6 +681,12 @@ function sendChat(text) {
 }
 
 /* ===== actions ===== */
+document.addEventListener('change', e => {
+  const sel = e.target && e.target.closest ? e.target.closest('[data-branch]') : null;
+  if (!sel) return;
+  DB.branchId = sel.value; saveState(); toast('الفرع: ' + branchName(sel.value)); render();
+});
+
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -702,6 +716,7 @@ document.addEventListener('click', e => {
     case 'more': openModal(`<div class="sheet-head"><h3>المزيد</h3><button class="icon-btn" data-act="closeModal" title="إغلاق">✕</button></div><div class="sheet-list">${allowedPages().filter(p => !TABS.includes(p.id)).map(p => `<button class="sheet-row" data-act="go" data-id="${p.id}">${ic(p.icon, 20)}<span>${p.label}</span><span class="chev">‹</span></button>`).join('')}<button class="sheet-row" data-act="logout">${ic('gear', 20)}<span>تسجيل الخروج (${esc(UI.session ? UI.session.name : '')})</span><span class="chev">‹</span></button></div><div class="modal-actions"><button class="btn block ghost" data-act="closeModal">إغلاق</button></div>`, 'sheet'); break;
     case 'closeModal': { if (el.classList.contains('modal-bg') && e.target !== el) return; closeModal(); break; }
     case 'filter': UI.orderFilter = id; render(); break;
+    case 'branchPick': DB.branchId = id; saveState(); toast('الفرع: ' + branchName(id)); render(); break;
     case 'cat': UI.menuCat = id; render(); break;
     case 'range': UI.range = Number(id); render(); break;
     case 'status': { setOrderStatus(id, v); bridgePatch(DB.orders.find(x => x.id === id)); toast('تم تحديث الأوردر'); render(); break; }
@@ -893,7 +908,7 @@ function savePos(withPrint) {
   if (!shift) { shiftBlockModal(); return; }
   const order = createOrder({
     type: p.type, payment: p.payment, source: 'cashier', table: p.type === 'dinein' ? p.table : null,
-    staffId: shift.staffId || null, shiftId: shift.id,
+    staffId: shift.staffId || null, shiftId: shift.id, branchId: DB.branchId,
     customer: { name: p.name || 'عميل', phone: p.phone, address: p.type === 'delivery' ? p.address : '' },
     discount: p.discount, discountType: p.discountType,
     lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty }))
@@ -1024,7 +1039,7 @@ function bridgeMerge(list) {
     if (!o || !o.id) return;
     bridgeSeen.add(o.id);
     const i = DB.orders.findIndex(x => x.id === o.id);
-    if (i < 0) { DB.orders.unshift(o); added++; return; }
+    if (i < 0) { if (!o.branchId) o.branchId = DB.branchId; DB.orders.unshift(o); added++; return; }
     const local = DB.orders[i];
     const lu = new Date(local.updatedAt || local.createdAt).getTime();
     const ru = new Date(o.updatedAt || o.createdAt).getTime();
