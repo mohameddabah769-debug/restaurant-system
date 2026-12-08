@@ -14,7 +14,12 @@ const ICONS = {
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.3 4.3l1.9 1.9M17.8 17.8l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.3 19.7l1.9-1.9M17.8 6.2l1.9-1.9"/>',
   pencil: '<path d="M4 20h4L20.5 7.5a2.1 2.1 0 0 0-3-3L4 18z"/>',
   send: '<path d="M4 12h13M11 6l6 6-6 6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  bell: '<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  truck: '<path d="M3 7h11v10H3z"/><path d="M14 10h4l3 3v4h-7z"/><circle cx="7" cy="18.5" r="1.6"/><circle cx="17" cy="18.5" r="1.6"/>',
+  cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>'
 };
 function num(v) { return '<bdi dir="ltr">' + v + '</bdi>'; }
 
@@ -34,6 +39,11 @@ const PAGES = [
   { id: 'reports', label: 'التقارير', icon: 'chart' },
   { id: 'stock', label: 'المخزون', icon: 'box' },
   { id: 'staff', label: 'فريق العمل', icon: 'users' },
+  { id: 'barista', label: 'شاشة البارستا', icon: 'bell' },
+  { id: 'reservations', label: 'الحجوزات', icon: 'calendar' },
+  { id: 'waste', label: 'الهالك', icon: 'trash' },
+  { id: 'suppliers', label: 'الموردين', icon: 'truck' },
+  { id: 'payroll', label: 'الرواتب', icon: 'cash' },
   { id: 'settings', label: 'الإعدادات', icon: 'gear' }
 ];
 const TABS = ['home', 'orders', 'bot', 'pos'];
@@ -43,7 +53,7 @@ const UI = {
   orderFilter: 'all',
   menuCat: 'all',
   range: 7,
-  pos: { cart: [], type: 'delivery', payment: 'cash', name: '', phone: '', address: '' },
+  pos: { cart: [], type: 'delivery', payment: 'cash', name: '', phone: '', address: '', discount: 0, discountType: 'amount' },
   chat: [], chatPhone: '01098765432', typing: false, modal: null
 };
 
@@ -63,9 +73,9 @@ function toast(msg) {
 /* ===== shell ===== */
 const ROLE_PAGES = {
   'مدير': null,
-  'كاشير': ['home', 'orders', 'pos', 'tables', 'qr'],
-  'شيف مطبخ': ['orders'],
-  'ويتر': ['orders', 'tables'],
+  'كاشير': ['home', 'orders', 'pos', 'tables', 'qr', 'reservations'],
+  'شيف مطبخ': ['barista', 'orders'],
+  'ويتر': ['orders', 'tables', 'reservations', 'barista'],
   'دليفري': ['orders']
 };
 function session() {
@@ -134,7 +144,7 @@ function render() {
     return;
   }
   renderShell();
-  const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
+  const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
   $('#view').innerHTML = (map[UI.page] || pageHome)();
   if (UI.page === 'bot') {
     const body = $('#chatBody');
@@ -218,7 +228,7 @@ function orderCard(o, compact) {
   return `<div class="order" style="border:0;border-radius:0;box-shadow:none;border-bottom:1px solid #f4eee5">
     <div class="order-top">
       <div>
-        <div class="order-code">#${o.code} ${o.paid ? '<span class="badge delivered">مدفوع</span>' : ''} <span class="badge ${o.status}">${statusLabel(o.status)}</span> <span class="badge ${o.source}">${o.source === 'bot' ? 'من البوت' : o.source === 'qr' ? 'من الترابيزة' : 'كاشير'}</span></div>
+        <div class="order-code">#${o.code} ${o.paid ? '<span class="badge delivered">مدفوع</span>' : ''} <span class="badge ${o.status}">${statusLabel(o.status)}</span> <span class="badge ${o.source}">${o.source === 'bot' ? 'من البوت' : o.source === 'qr' ? 'من الترابيزة' : o.source === 'whatsapp' ? 'من واتساب' : 'كاشير'}</span></div>
         <div class="order-meta">${timeOf(o.createdAt)} · ${typeLabel(o.type)} · ${esc(o.customer.name || 'عميل')}${o.customer.phone ? ' · ' + num(esc(o.customer.phone)) : ''}</div>
       </div>
       <div class="row-price">${EGP(o.total)}</div>
@@ -324,7 +334,13 @@ function pagePos() {
   const p = UI.pos;
   const sub = p.cart.reduce((s, l) => s + l.price * l.qty, 0);
   const fee = p.type === 'delivery' ? Number(DB.settings.fee || 0) : 0;
-  const total = sub + fee;
+  const disc = p.discountType === 'pct' ? Math.round(sub * (Number(p.discount || 0))) / 100 : Number(p.discount || 0);
+  const taxable = Math.max(0, sub - disc);
+  const taxRate = Number(DB.settings.taxRate || 0);
+  const svcRate = Number(DB.settings.serviceRate || 0);
+  const tax = Math.round(taxable * taxRate) / 100;
+  const service = Math.round(taxable * svcRate) / 100;
+  const total = taxable + fee + tax + service;
   const grouped = DB.cats.map(c => ({ c, items: DB.items.filter(i => i.cat === c.id) })).filter(g => g.items.length);
   return `
     <div class="page-head">
@@ -361,13 +377,20 @@ function pagePos() {
               <div class="field"><label>رقم الموبايل</label><input id="posPhone" value="${esc(p.phone)}" placeholder="01xxxxxxxxx"></div>
               ${p.type === 'dinein' ? `<div class="field"><label>رقم الترابيزة</label><select id="posTable">${Array.from({ length: DB.tables || 25 }, (_, i) => i + 1).map(n => `<option value="${n}" ${p.table === n ? 'selected' : ''}>ترابيزة ${n}</option>`).join('')}</select></div>` : ''}
               ${p.type === 'delivery' ? `<div class="field"><label>العنوان</label><input id="posAddress" value="${esc(p.address)}" placeholder="الشارع وعلامة مميزة"></div>` : ''}
+              <div class="field"><label>خصم على الفاتورة</label>
+                <div class="seg">${[['amount', 'مبلغ'], ['pct', 'نسبة %']].map(t => `<button class="${p.discountType === t[0] ? 'active' : ''}" data-act="posDiscType" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
+                <input id="posDisc" type="number" value="${Number(p.discount || 0)}" placeholder="0">
+              </div>
               <div class="field"><label>طريقة الدفع</label>
                 <div class="seg">${[['cash', 'كاش'], ['visa', 'فيزا'], ['instapay', 'انستاباي']].map(t => `<button class="${p.payment === t[0] ? 'active' : ''}" data-act="posPay" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
               </div>
             </div>
             <div style="font-size:13px;color:var(--muted)">
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>الإجمالي الفرعي</span><span>${EGP(sub)}</span></div>
+              ${disc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خصم</span><span>− ${EGP(disc)}</span></div>` : ''}
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>التوصيل</span><span>${EGP(fee)}</span></div>
+              ${tax ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة ${taxRate}%</span><span>${EGP(tax)}</span></div>` : ''}
+              ${service ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خدمة ${svcRate}%</span><span>${EGP(service)}</span></div>` : ''}
             </div>
             <div class="total-bar"><span>الإجمالي</span><span class="amt">${EGP(total)}</span></div>
             <button class="btn primary block" style="margin-top:10px" data-act="posSave" ${p.cart.length ? '' : 'disabled'}>حفظ الأوردر</button>
@@ -563,14 +586,18 @@ function pageSettings() {
       <div class="field"><label>الفرع التاني — العنوان</label><input id="setAddress" value="${esc(s.address)}"></div>
       <div class="field"><label>الفرع التاني — التليفون</label><input id="setPhone" value="${esc(s.phone)}"></div>
       <div class="field"><label>رسوم التوصيل (ج.م)</label><input id="setFee" type="number" value="${s.fee}"></div>
+      <div class="field"><label>الضريبة (%)</label><input id="setTax" type="number" value="${s.taxRate || 0}"></div>
+      <div class="field"><label>الخدمة (%)</label><input id="setService" type="number" value="${s.serviceRate || 0}"></div>
       <div class="field"><label>الحد الأدنى للأوردر (ج.م)</label><input id="setMin" type="number" value="${s.minOrder}"></div>
       <div class="field"><label>مواعيد العمل</label><input id="setHours" value="${esc(s.hours)}"></div>
       <div class="field"><label>أول رسالة من البوت</label><textarea id="setGreeting" rows="2">${esc(s.botGreeting)}</textarea></div>
+      <div class="field"><label>رابط جسر واتساب (API)</label><input id="setApiBase" value="${esc(s.apiBase || '')}" placeholder="https://restaurant-bot-production-ce16aef3.up.railway.app" dir="ltr" style="text-align:left"></div>
       <button class="btn primary block" data-act="saveSettings">حفظ الإعدادات</button>
     </div>
     <div class="card card-pad" style="margin-top:12px">
       <div class="card-title" style="margin-bottom:6px">عرض تجريبي</div>
       <div class="note">ده عرض للنظام ببيانات مطعم كاملة (منيو، أوردرات، مخزون، تقارير). البيانات محفوظة على الجهاز اللي بتفتح منه بس. لو عايز ترجّع كل حاجة من الأول اضغط «تصفير بيانات العرض».</div>
+      <button class="btn block" style="margin-top:10px" data-act="testSound">جرّب صوت تنبيه الأوردر</button>
       <button class="btn block" style="margin-top:10px" data-act="reset">تصفير بيانات العرض</button>
     </div>`;
 }
@@ -652,6 +679,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'logout': setSession(null); render(); break;
+    case 'testSound': playOrderAlert(); toast('صوت تنبيه الأوردر'); break;
     case 'go': go(id); break;
     case 'more': openModal(`<div class="sheet-head"><h3>المزيد</h3><button class="icon-btn" data-act="closeModal" title="إغلاق">✕</button></div><div class="sheet-list">${allowedPages().filter(p => !TABS.includes(p.id)).map(p => `<button class="sheet-row" data-act="go" data-id="${p.id}">${ic(p.icon, 20)}<span>${p.label}</span><span class="chev">‹</span></button>`).join('')}<button class="sheet-row" data-act="logout">${ic('gear', 20)}<span>تسجيل الخروج (${esc(UI.session ? UI.session.name : '')})</span><span class="chev">‹</span></button></div><div class="modal-actions"><button class="btn block ghost" data-act="closeModal">إغلاق</button></div>`, 'sheet'); break;
     case 'closeModal': { if (el.classList.contains('modal-bg') && e.target !== el) return; closeModal(); break; }
@@ -731,6 +759,13 @@ document.addEventListener('click', e => {
       saveState(); closeModal(); toast('تم إغلاق الشيفت'); break;
     }
     case 'posPay': UI.pos.payment = id; render(); break;
+    case 'posDiscType': {
+      const d = $('#posDisc'); if (d) UI.pos.discount = Number(d.value) || 0;
+      const nm = $('#posName'); if (nm) UI.pos.name = nm.value;
+      const ph = $('#posPhone'); if (ph) UI.pos.phone = ph.value;
+      const ad = $('#posAddress'); if (ad) UI.pos.address = ad.value;
+      UI.pos.discountType = id; render(); break;
+    }
     case 'posSave': savePos(false); break;
     case 'posSavePrint': savePos(true); break;
     case 'print': printOrder(DB.orders.find(o => o.id === id)); break;
@@ -758,9 +793,12 @@ document.addEventListener('click', e => {
       s.phone = $('#setPhone').value.trim();
       s.address = $('#setAddress').value.trim();
       s.fee = Number($('#setFee').value) || 0;
+      const tx = $('#setTax'); if (tx) s.taxRate = Number(tx.value) || 0;
+      const sv = $('#setService'); if (sv) s.serviceRate = Number(sv.value) || 0;
       s.minOrder = Number($('#setMin').value) || 0;
       s.hours = $('#setHours').value.trim();
       s.botGreeting = $('#setGreeting').value.trim();
+      const apiEl = $('#setApiBase'); if (apiEl) s.apiBase = apiEl.value.trim().replace(/\/+$/, '');
       saveState(); toast('تم حفظ الإعدادات'); render(); break;
     }
     case 'reset': resetState(); toast('تم تصفير البيانات'); go('home'); break;
@@ -798,6 +836,8 @@ function savePos(withPrint) {
   p.name = ($('#posName') || {}).value || p.name;
   p.phone = ($('#posPhone') || {}).value || p.phone;
   p.address = ($('#posAddress') || {}).value || p.address;
+  const discEl = $('#posDisc');
+  if (discEl) p.discount = Number(discEl.value) || 0;
   const tableEl = $('#posTable');
   if (tableEl) p.table = Number(tableEl.value) || null;
   if (!p.cart.length) return;
@@ -808,9 +848,10 @@ function savePos(withPrint) {
     type: p.type, payment: p.payment, source: 'cashier', table: p.type === 'dinein' ? p.table : null,
     staffId: shift ? shift.staffId : null,
     customer: { name: p.name || 'عميل', phone: p.phone, address: p.type === 'delivery' ? p.address : '' },
+    discount: p.discount, discountType: p.discountType,
     lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty }))
   });
-  UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null };
+  UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount' };
   toast('تم حفظ الأوردر #' + order.code);
   render();
   if (withPrint) printOrder(order);
@@ -847,7 +888,10 @@ function printOrder(order) {
     <hr>
     <table>
       <tr><td>الإجمالي الفرعي</td><td style="text-align:left">${order.subtotal}</td></tr>
+      ${order.discount ? `<tr><td>خصم</td><td style="text-align:left">- ${order.discount}</td></tr>` : ''}
       ${order.fee ? `<tr><td>التوصيل</td><td style="text-align:left">${order.fee}</td></tr>` : ''}
+      ${order.tax ? `<tr><td>ضريبة</td><td style="text-align:left">${order.tax}</td></tr>` : ''}
+      ${order.service ? `<tr><td>خدمة</td><td style="text-align:left">${order.service}</td></tr>` : ''}
       <tr><td style="font-weight:bold">الإجمالي</td><td style="text-align:left;font-weight:bold">${order.total} ج.م</td></tr>
       <tr><td>الدفع</td><td style="text-align:left">${paymentLabel(order.payment)}</td></tr>
     </table>
@@ -856,6 +900,90 @@ function printOrder(order) {
     <div class="r-center" style="font-size:9px">${esc(s.brand)}</div>`;
   window.print();
 }
+
+
+/* ===== تنبيه صوتي للأوردر الجديد ===== */
+let orderAudioEl = null;
+let seenOrderIds = new Set((DB.orders || []).map(o => o.id));
+function ensureOrderAudio() {
+  if (!orderAudioEl) { orderAudioEl = new Audio('alert.wav'); orderAudioEl.preload = 'auto'; }
+  return orderAudioEl;
+}
+function playOrderAlert() {
+  try { const a = ensureOrderAudio(); a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function unlockOrderAudio() {
+  try {
+    const a = ensureOrderAudio();
+    a.muted = true;
+    const p = a.play();
+    const done = () => { try { a.pause(); a.currentTime = 0; } catch (e) {} a.muted = false; };
+    if (p && p.then) p.then(done).catch(() => { a.muted = false; }); else done();
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', unlockOrderAudio, { once: true });
+function checkNewOrders() {
+  try {
+    const fresh = loadState();
+    const ids = new Set((fresh.orders || []).map(o => o.id));
+    let added = false;
+    ids.forEach(id => { if (!seenOrderIds.has(id)) added = true; });
+    seenOrderIds = ids;
+    if (added) { DB.orders = fresh.orders; playOrderAlert(); toast('أوردر جديد وصل'); render(); }
+  } catch (e) {}
+}
+setInterval(checkNewOrders, 6000);
+window.addEventListener('storage', e => { if (e.key === STORE_KEY) checkNewOrders(); });
+
+/* ===== جسر واتساب: سحب أوردرات واتساب (اختياري، بيقف لوحده لو الجسر مش متاح) ===== */
+const BRIDGE_DEFAULT = 'https://restaurant-bot-production-ce16aef3.up.railway.app';
+let bridgeSeen = new Set();
+let bridgePrimed = false;
+let bridgeBusy = false;
+function bridgeBase() {
+  const v = ((DB.settings && DB.settings.apiBase) || BRIDGE_DEFAULT).trim().replace(/\/+$/, '');
+  return v;
+}
+function bridgeMerge(list) {
+  let added = 0;
+  (list || []).forEach(o => {
+    if (!o || !o.id) return;
+    if (!bridgeSeen.has(o.id)) bridgeSeen.add(o.id);
+    if (DB.orders.some(x => x.id === o.id)) return;
+    DB.orders.unshift(o);
+    added++;
+  });
+  return added;
+}
+async function pollBridgeOrders() {
+  const base = bridgeBase();
+  if (!base || bridgeBusy) return;
+  bridgeBusy = true;
+  let ctl = null, timer = null;
+  try {
+    if (typeof AbortController === 'function') { ctl = new AbortController(); timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 6000); }
+    const res = await fetch(base + '/api/orders', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (Array.isArray(data.orders) ? data.orders : []);
+    const added = bridgeMerge(list);
+    const first = !bridgePrimed;
+    bridgePrimed = true;
+    if (added > 0) {
+      try { saveState(); } catch (e) {}
+      if (!first) { playOrderAlert(); toast('أوردر واتساب جديد'); }
+      render();
+    }
+  } catch (e) {
+    /* الجسر مش متاح — النظام يشتغل زي ما هو */
+  } finally {
+    if (timer) clearTimeout(timer);
+    bridgeBusy = false;
+  }
+}
+setInterval(pollBridgeOrders, 12000);
+setTimeout(pollBridgeOrders, 3000);
 
 /* ===== boot ===== */
 (function boot() {
