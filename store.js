@@ -60,18 +60,27 @@ function seedMenu() {
   };
 }
 
+const STOCK_COST = { st1: 180, st2: 320, st3: 95, st4: 85, st5: 240, st6: 4, st7: 3, st8: 35, st9: 65, st10: 1.5 };
 function seedStock() {
   return [
-    { id: 'st1', name: 'صدور فراخ', unit: 'كجم', qty: 14, min: 6 },
-    { id: 'st2', name: 'لحم مفروم', unit: 'كجم', qty: 9, min: 5 },
-    { id: 'st3', name: 'بيف بيكون', unit: 'باكو', qty: 4, min: 6 },
-    { id: 'st4', name: 'تركي مدخن', unit: 'باكو', qty: 7, min: 4 },
-    { id: 'st5', name: 'جبنة شيدر', unit: 'كجم', qty: 5, min: 3 },
-    { id: 'st6', name: 'خبز برجر', unit: 'قطعة', qty: 120, min: 60 },
-    { id: 'st7', name: 'عيش تورتيلا', unit: 'قطعة', qty: 80, min: 50 },
-    { id: 'st8', name: 'بطاطس', unit: 'كجم', qty: 22, min: 10 },
-    { id: 'st9', name: 'زيت قلي', unit: 'لتر', qty: 12, min: 8 },
-    { id: 'st10', name: 'أكياس توصيل', unit: 'كيس', qty: 90, min: 100 }
+    { id: 'st1', name: 'صدور فراخ', unit: 'كجم', qty: 14, min: 6, cost: STOCK_COST.st1 },
+    { id: 'st2', name: 'لحم مفروم', unit: 'كجم', qty: 9, min: 5, cost: STOCK_COST.st2 },
+    { id: 'st3', name: 'بيف بيكون', unit: 'باكو', qty: 4, min: 6, cost: STOCK_COST.st3 },
+    { id: 'st4', name: 'تركي مدخن', unit: 'باكو', qty: 7, min: 4, cost: STOCK_COST.st4 },
+    { id: 'st5', name: 'جبنة شيدر', unit: 'كجم', qty: 5, min: 3, cost: STOCK_COST.st5 },
+    { id: 'st6', name: 'خبز برجر', unit: 'قطعة', qty: 120, min: 60, cost: STOCK_COST.st6 },
+    { id: 'st7', name: 'عيش تورتيلا', unit: 'قطعة', qty: 80, min: 50, cost: STOCK_COST.st7 },
+    { id: 'st8', name: 'بطاطس', unit: 'كجم', qty: 22, min: 10, cost: STOCK_COST.st8 },
+    { id: 'st9', name: 'زيت قلي', unit: 'لتر', qty: 12, min: 8, cost: STOCK_COST.st9 },
+    { id: 'st10', name: 'أكياس توصيل', unit: 'كيس', qty: 90, min: 100, cost: STOCK_COST.st10 }
+  ];
+}
+function seedWaste() {
+  const d = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  return [
+    { id: 'wseed1', itemId: 'st6', name: 'خبز برجر', qty: 6, unit: STOCK_COST.st6, cost: 6 * STOCK_COST.st6, reason: 'جفاف', date: d(1) },
+    { id: 'wseed2', itemId: 'st8', name: 'بطاطس', qty: 1.5, unit: STOCK_COST.st8, cost: Math.round(1.5 * STOCK_COST.st8), reason: 'تقشير زيادة', date: d(2) },
+    { id: 'wseed3', itemId: 'st9', name: 'زيت قلي', qty: 2, unit: STOCK_COST.st9, cost: 2 * STOCK_COST.st9, reason: 'استهلاك', date: d(4) }
   ];
 }
 
@@ -200,7 +209,7 @@ function defaultState() {
     customers: {},
     suppliers: [],
     purchases: [],
-    waste: [],
+    waste: seedWaste(),
     reservations: [],
     payroll: [],
     calls: [],
@@ -218,6 +227,8 @@ function loadState() {
     s.suppliers = s.suppliers || [];
     s.purchases = s.purchases || [];
     s.waste = s.waste || [];
+    (s.stock || []).forEach(it => { if (it && it.cost == null) it.cost = STOCK_COST[it.id] != null ? STOCK_COST[it.id] : 0; });
+    s.waste.forEach(w => { if (w && (w.unit == null || w.unit === 0)) { const it = (s.stock || []).find(x => x && x.id === w.itemId); if (it) { w.unit = Number(it.cost) || 0; w.cost = Math.round(w.unit * Number(w.qty || 0)); } } });
     s.reservations = s.reservations || [];
     s.payroll = s.payroll || [];
     s.calls = s.calls || [];
