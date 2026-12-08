@@ -123,7 +123,7 @@ document.addEventListener('click', e => {
     }
     case 'callDone': {
       const c = (DB.calls || []).find(x => x.id === id);
-      if (c) { c.status = 'done'; saveState(); render(); toast('تم النداء'); }
+      if (c) { c.status = 'done'; if (typeof bridgePatchCall === 'function') bridgePatchCall(c); saveState(); render(); toast('تم النداء'); }
       break;
     }
     case 'wasteNew': {
