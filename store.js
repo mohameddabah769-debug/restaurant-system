@@ -84,6 +84,12 @@ function seedWaste() {
   ];
 }
 
+function seedBranches() {
+  return [
+    { id: 'b1', name: 'فرع أسيوط — الجامعة', address: 'شارع الجامعة، أسيوط', phone: '01095744676', active: true },
+    { id: 'b2', name: 'فرع أسيوط — الوليدية', address: 'ميدان الوليدية، أسيوط', phone: '01122334455', active: true }
+  ];
+}
 function seedStaff() {
   return [
     { id: 'sf1', name: 'محمد دباح', role: 'مدير', phone: '01095744676', pin: '1234', active: true },
@@ -202,6 +208,8 @@ function defaultState() {
     cats: menu.cats,
     items: menu.items,
     stock: seedStock(),
+    branches: seedBranches(),
+    branchId: 'b1',
     staff: seedStaff(),
     shifts: [],
     tables: TABLES,
@@ -232,6 +240,11 @@ function loadState() {
     s.reservations = s.reservations || [];
     s.payroll = s.payroll || [];
     s.calls = s.calls || [];
+    s.branches = s.branches || seedBranches();
+    s.branchId = s.branchId || (s.branches[0] && s.branches[0].id) || 'b1';
+    (s.orders || []).forEach(o => { if (o && !o.branchId) o.branchId = s.branchId; });
+    (s.staff || []).forEach(x => { if (x && !x.branchId) x.branchId = s.branchId; });
+    (s.waste || []).forEach(w => { if (w && !w.branchId) w.branchId = s.branchId; });
     s.settings = s.settings || {};
     if (s.settings.taxRate == null) s.settings.taxRate = 14;
     if (s.settings.serviceRate == null) s.settings.serviceRate = 12;
