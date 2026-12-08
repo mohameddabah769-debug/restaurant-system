@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8f020a">
 <title>القلاية — اطلب أونلاين</title>
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 <style>
   :root{--brush:#8f020a;--brush-2:#a3151a;--paper:#f7ecdd;--ink:#2b1a14}
   body{background:var(--paper)}
@@ -119,7 +119,7 @@
 
 <div id="cRoot"></div>
 
-<script src="store.js?v=13"></script>
+<script src="store.js?v=14"></script>
 <script>
 (function () {
   const S = DB.settings;
@@ -262,15 +262,32 @@
   }
 
   function sendCall() {
+    const base = (((S.apiBase || '') + '').trim().replace(/\/+$/, '')) || BRIDGE_DEFAULT;
+    const btn = document.querySelector('[data-call]');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنادي الويتر...'; }
+    const done = (ok) => {
+      if (btn) { btn.disabled = false; btn.textContent = '🔔 نداء الويتر'; }
+      alert(ok ? ('تم نداء الويتر — ترابيزة ' + (table || 1)) : 'مش قادر أوصل للمطعم دلوقتي، جرّب تاني');
+    };
+    fetch(base + '/api/public/calls', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ table: Number(table) || 1, note: '' })
+    }).then(r => r.ok).then(ok => {
+      if (ok) return done(true);
+      saveCallLocal(); done(false);
+    }).catch(() => { saveCallLocal(); done(false); });
+  }
+
+  function saveCallLocal() {
     try {
       const KEY = (typeof STORE_KEY === 'string') ? STORE_KEY : 'fryer_restaurant_v1';
       const raw = localStorage.getItem(KEY);
-      if (!raw) { alert('افتح النظام من الداشبورد الأول مرة واحدة على نفس الموبايل'); return; }
+      if (!raw) return;
       const st = JSON.parse(raw);
       st.calls = st.calls || [];
       st.calls.push({ id: 'c' + Date.now(), table: table || 1, at: new Date().toISOString(), status: 'open' });
       localStorage.setItem(KEY, JSON.stringify(st));
-      alert('تم نداء الويتر — ترابيزة ' + (table || 1));
     } catch (e) {}
   }
 
