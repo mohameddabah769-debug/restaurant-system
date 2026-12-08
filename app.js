@@ -1070,6 +1070,67 @@ async function pollBridgeOrders() {
 setInterval(pollBridgeOrders, 12000);
 setTimeout(pollBridgeOrders, 3000);
 
+/* ===== نداءات الويتر من صفحة العميل — بين الأجهزة ===== */
+let callsBusy = false, callsPrimed = false;
+function bridgeCallsMerge(list) {
+  let added = 0, changed = 0;
+  DB.calls = DB.calls || [];
+  (list || []).forEach(c => {
+    if (!c || !c.id) return;
+    const i = DB.calls.findIndex(x => x.id === c.id);
+    if (i < 0) {
+      DB.calls.unshift({ id: c.id, table: c.table, at: c.at, note: c.note || '', status: c.status || 'open', updatedAt: c.updatedAt || c.at });
+      added++;
+      return;
+    }
+    const local = DB.calls[i];
+    const lu = new Date(local.updatedAt || local.at).getTime();
+    const ru = new Date(c.updatedAt || c.at).getTime();
+    if (ru > lu) { DB.calls[i] = Object.assign({}, local, { status: c.status || local.status, updatedAt: c.updatedAt || c.at }); changed++; }
+  });
+  return { added, changed };
+}
+async function pollBridgeCalls() {
+  const base = bridgeBase(), key = bridgeToken();
+  if (!base || !key || callsBusy) return;
+  callsBusy = true;
+  let ctl = null, timer = null;
+  try {
+    if (typeof AbortController === 'function') { ctl = new AbortController(); timer = setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 6000); }
+    const res = await fetch(base + '/api/calls', { cache: 'no-store', headers: { 'x-bridge-token': key }, signal: ctl ? ctl.signal : undefined });
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (Array.isArray(data.calls) ? data.calls : []);
+    const m = bridgeCallsMerge(list);
+    const first = !callsPrimed;
+    callsPrimed = true;
+    if (m.added || m.changed) {
+      try { saveState(); } catch (e) {}
+      if (!first && m.added) { playOrderAlert(); toast('نداء ويتر — ترابيزة ' + DB.calls[0].table); }
+      render();
+    }
+  } catch (e) {
+    /* الجسر مش متاح */
+  } finally {
+    if (timer) clearTimeout(timer);
+    callsBusy = false;
+  }
+}
+function bridgePatchCall(call) {
+  const key = bridgeToken();
+  if (!key || !call || !call.id) return;
+  try {
+    fetch(bridgeBase() + '/api/calls/' + encodeURIComponent(call.id), {
+      method: 'PATCH', cache: 'no-store',
+      headers: { 'content-type': 'application/json', 'x-bridge-token': key },
+      body: JSON.stringify({ status: call.status || 'done', updatedAt: new Date().toISOString() })
+    }).catch(function () {});
+  } catch (e) {}
+}
+setInterval(pollBridgeCalls, 8000);
+setTimeout(pollBridgeCalls, 3500);
+
 /* ===== boot ===== */
 (function boot() {
   UI.session = session();
