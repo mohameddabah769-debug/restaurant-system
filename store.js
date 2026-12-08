@@ -92,11 +92,11 @@ function seedBranches() {
 }
 function seedStaff() {
   return [
-    { id: 'sf1', name: 'محمد دباح', role: 'مدير', phone: '01095744676', pin: '1234', active: true },
-    { id: 'sf2', name: 'أحمد حسام', role: 'كاشير', phone: '01122334455', pin: '2468', active: true },
-    { id: 'sf3', name: 'مصطفى كامل', role: 'شيف مطبخ', phone: '01233445566', pin: '1357', active: true },
-    { id: 'sf4', name: 'كريم عبد الله', role: 'دليفري', phone: '01555667788', pin: '1122', active: true },
-    { id: 'sf5', name: 'هدى فتحي', role: 'ويتر', phone: '01066778899', pin: '3344', active: false }
+    { id: 'sf1', name: 'محمد دباح', role: 'مدير', phone: '01095744676', pin: '1234', active: true, rate: 60, branchId: 'b1' },
+    { id: 'sf2', name: 'أحمد حسام', role: 'كاشير', phone: '01122334455', pin: '2468', active: true, rate: 35, branchId: 'b1' },
+    { id: 'sf3', name: 'مصطفى كامل', role: 'شيف مطبخ', phone: '01233445566', pin: '1357', active: true, rate: 45, branchId: 'b1' },
+    { id: 'sf4', name: 'كريم عبد الله', role: 'دليفري', phone: '01555667788', pin: '1122', active: true, rate: 30, branchId: 'b1' },
+    { id: 'sf5', name: 'هدى فتحي', role: 'ويتر', phone: '01066778899', pin: '3344', active: false, rate: 30, branchId: 'b1' }
   ];
 }
 
@@ -244,6 +244,8 @@ function loadState() {
     s.branchId = s.branchId || (s.branches[0] && s.branches[0].id) || 'b1';
     (s.orders || []).forEach(o => { if (o && !o.branchId) o.branchId = s.branchId; });
     (s.staff || []).forEach(x => { if (x && !x.branchId) x.branchId = s.branchId; });
+    const RATES = { 'مدير': 60, 'كاشير': 35, 'شيف مطبخ': 45, 'ويتر': 30, 'دليفري': 30 };
+    (s.staff || []).forEach(x => { if (x && x.rate == null) x.rate = RATES[x.role] != null ? RATES[x.role] : 30; });
     (s.waste || []).forEach(w => { if (w && !w.branchId) w.branchId = s.branchId; });
     s.settings = s.settings || {};
     if (s.settings.taxRate == null) s.settings.taxRate = 14;
