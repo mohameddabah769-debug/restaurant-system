@@ -395,8 +395,9 @@ function pagePos() {
               ${service ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خدمة ${svcRate}%</span><span>${EGP(service)}</span></div>` : ''}
             </div>
             <div class="total-bar"><span>الإجمالي</span><span class="amt">${EGP(total)}</span></div>
-            <button class="btn primary block" style="margin-top:10px" data-act="posSave" ${p.cart.length ? '' : 'disabled'}>حفظ الأوردر</button>
-            <button class="btn block ghost" style="margin-top:8px" data-act="posSavePrint" ${p.cart.length ? '' : 'disabled'}>حفظ وطباعة الفاتورة</button>
+            ${openShiftNow() ? `<div class="row-sub" style="margin-top:8px">شيفت مفتوح · ${esc(((DB.staff || []).find(x => x.id === openShiftNow().staffId) || {}).name || 'كاشير')} · من ${new Date(openShiftNow().openedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</div>` : `<div class="note" style="margin-top:10px;border:1.5px solid var(--brand);padding:10px;border-radius:10px">مفيش شيفت مفتوح — لازم تفتح شيفت قبل ما تحفظ أي أوردر.<div style="margin-top:8px"><button class="btn sm primary" data-act="shiftOpen">بدء شيفت</button></div></div>`}
+            <button class="btn primary block" style="margin-top:10px" data-act="posSave" ${p.cart.length && openShiftNow() ? '' : 'disabled'}>حفظ الأوردر</button>
+            <button class="btn block ghost" style="margin-top:8px" data-act="posSavePrint" ${p.cart.length && openShiftNow() ? '' : 'disabled'}>حفظ وطباعة الفاتورة</button>
           </div>
         </div>
       </div>
@@ -851,6 +852,15 @@ function sizeModal(it) {
     <button class="btn ghost block" data-act="closeModal">إلغاء</button>`);
 }
 
+function openShiftNow() {
+  return ((DB.shifts || []).filter(s => !s.closedAt)).slice(-1)[0] || null;
+}
+function shiftBlockModal() {
+  openModal(`<h3>مفيش شيفت مفتوح</h3>
+    <div class="note">الكاشير مش بيسجل أوردر قبل ما يكون فيه شيفت مفتوح، عشان كل أوردر يتسجل على الموظف والدرج الصح.</div>
+    <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="shiftOpen">بدء شيفت</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
+}
+
 function savePos(withPrint) {
   const p = UI.pos;
   p.name = ($('#posName') || {}).value || p.name;
@@ -863,10 +873,11 @@ function savePos(withPrint) {
   if (!p.cart.length) return;
   if (p.type === 'delivery' && !p.address.trim()) { toast('اكتب عنوان التوصيل'); return; }
   if (p.type === 'dinein' && !p.table) { toast('اختار رقم الترابيزة'); return; }
-  const shift = DB.shifts.filter(s => !s.closedAt).slice(-1)[0];
+  const shift = openShiftNow();
+  if (!shift) { shiftBlockModal(); return; }
   const order = createOrder({
     type: p.type, payment: p.payment, source: 'cashier', table: p.type === 'dinein' ? p.table : null,
-    staffId: shift ? shift.staffId : null,
+    staffId: shift.staffId || null, shiftId: shift.id,
     customer: { name: p.name || 'عميل', phone: p.phone, address: p.type === 'delivery' ? p.address : '' },
     discount: p.discount, discountType: p.discountType,
     lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty }))
