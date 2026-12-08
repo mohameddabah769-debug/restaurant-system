@@ -123,11 +123,11 @@ function pagePayroll() {
       <button class="btn primary" data-fact="payNew">+ إضافة / خصم</button></div>
     <div class="kpis" style="margin-bottom:12px">
       <div class="kpi"><div class="kpi-label">إجمالي الشهر</div><div class="kpi-value">${EGP(total)}</div></div>
-      <div class="kpi"><div class="kpi-label">ساعات الشيفتات</div><div class="kpi-value">${EGP(Math.round(totalHours * 10) / 10)}</div></div>
+      <div class="kpi"><div class="kpi-label">ساعات الشيفتات</div><div class="kpi-value">${Math.round(totalHours * 10) / 10} ساعة</div></div>
     </div>
     <div class="card">
       ${rows.length ? rows.map(r => `<div class="row"><div class="row-main"><div class="row-name">${esc(r.st.name)} <span class="badge">${esc(r.st.role)}</span></div>
-        <div class="row-sub">${Math.round(r.hours * 10) / 10} ساعة × ${EGP(r.rate)} ج.م · أساسي ${EGP(r.base)} · إضافي ${EGP(r.bonus)} · خصم ${EGP(r.deduction)}</div></div>
+        <div class="row-sub">${Math.round(r.hours * 10) / 10} ساعة × ${EGP(r.rate)} · أساسي ${EGP(r.base)} · إضافي ${EGP(r.bonus)} · خصم ${EGP(r.deduction)}</div></div>
         <div class="row-price">${EGP(r.net)}</div></div>`).join('') : '<div class="empty">مفيش موظفين</div>'}
     </div>
     <div class="note" style="margin-top:12px">الأساسي بيتحسب لوحده من ساعات الشيفتات المسجلة على الموظف (شيفت مفتوح لسه بيتحسب لحد دلوقتي). الإضافي والخصم بس اللي بيتسجلوا بإيدك.</div>`;
