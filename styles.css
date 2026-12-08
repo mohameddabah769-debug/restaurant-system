@@ -160,10 +160,11 @@ input,select,textarea{font-family:inherit;font-size:15px}
   .pos-wrap{display:grid;grid-template-columns:1.4fr .9fr;gap:14px;align-items:start}
   .toast{bottom:32px}
 }
+@page{size:80mm auto;margin:3mm}
 @media print{
   body{background:#fff}
   .app,.tabbar,.toast,.modal-bg{display:none!important}
-  #receipt{display:block!important;font-family:Tahoma,sans-serif;width:78mm;margin:0 auto;color:#000}
+  #receipt{display:block!important;font-family:Tahoma,sans-serif;width:74mm;margin:0 auto;color:#000;font-size:12px}
   #receipt .r-center{text-align:center}
   #receipt hr{border:0;border-top:1px dashed #000;margin:6px 0}
   #receipt table{width:100%;font-size:12px;border-collapse:collapse}
