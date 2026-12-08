@@ -236,7 +236,7 @@ function orderCard(o, compact) {
   return `<div class="order" style="border:0;border-radius:0;box-shadow:none;border-bottom:1px solid #f4eee5">
     <div class="order-top">
       <div>
-        <div class="order-code">#${o.code} ${o.paid ? '<span class="badge delivered">مدفوع</span>' : ''} <span class="badge ${o.status}">${statusLabel(o.status)}</span> <span class="badge ${o.source}">${o.source === 'bot' ? 'من البوت' : o.source === 'qr' ? 'من الترابيزة' : o.source === 'whatsapp' ? 'من واتساب' : o.source === 'split' ? 'جزء مقسوم' : 'كاشير'}</span>${o.splitOf ? `<span class="badge">جزء من #${(DB.orders.find(x => x.id === o.splitOf) || {}).code || ''}</span>` : ''}${o.mergedInto ? `<span class="badge cancelled">مدموجة</span>` : ''}</div>
+        <div class="order-code">#${o.code} ${o.paid ? `<span class="badge delivered" title="${esc(o.paidAt ? new Date(o.paidAt).toLocaleString('ar-EG') : '')}">مدفوع${o.paidBy ? ' · ' + esc(o.paidBy) : ''}</span>` : ''} <span class="badge ${o.status}">${statusLabel(o.status)}</span> <span class="badge ${o.source}">${o.source === 'bot' ? 'من البوت' : o.source === 'qr' ? 'من الترابيزة' : o.source === 'whatsapp' ? 'من واتساب' : o.source === 'split' ? 'جزء مقسوم' : 'كاشير'}</span>${o.splitOf ? `<span class="badge">جزء من #${(DB.orders.find(x => x.id === o.splitOf) || {}).code || ''}</span>` : ''}${o.mergedInto ? `<span class="badge cancelled">مدموجة</span>` : ''}</div>
         <div class="order-meta">${timeOf(o.createdAt)} · ${typeLabel(o.type)} · ${esc(o.customer.name || 'عميل')}${o.customer.phone ? ' · ' + num(esc(o.customer.phone)) : ''}</div>
       </div>
       <div class="row-price">${EGP(o.total)}</div>
@@ -250,6 +250,7 @@ function orderCard(o, compact) {
       ${['new', 'preparing'].includes(o.status) ? `<button class="btn sm" data-act="status" data-id="${o.id}" data-v="cancelled">إلغاء</button>` : ''}
       ${['new', 'preparing', 'out'].includes(o.status) ? `<button class="btn sm" data-fact="splitOpen" data-id="${o.id}">تقسيم</button>` : ''}
       ${['new', 'preparing', 'out'].includes(o.status) && o.table ? `<button class="btn sm" data-fact="moveOpen" data-id="${o.id}">نقل</button>` : ''}
+      ${!o.paid && o.status !== 'cancelled' ? `<button class="btn sm" data-act="markPaid" data-id="${o.id}">تم الدفع</button>` : ''}
       <button class="btn sm ghost" data-act="print" data-id="${o.id}">طباعة</button>
     </div>
   </div>`;
@@ -720,6 +721,20 @@ document.addEventListener('click', e => {
     case 'cat': UI.menuCat = id; render(); break;
     case 'range': UI.range = Number(id); render(); break;
     case 'status': { setOrderStatus(id, v); bridgePatch(DB.orders.find(x => x.id === id)); toast('تم تحديث الأوردر'); render(); break; }
+    case 'markPaid': {
+      const o = DB.orders.find(x => x.id === id);
+      if (o) {
+        o.paid = true;
+        o.paidBy = (UI.session && UI.session.name) || 'كاشير';
+        o.paidAt = new Date().toISOString();
+        o.updatedAt = o.paidAt;
+        saveState();
+        if (typeof bridgePatch === 'function') bridgePatch(o);
+        toast('تم تسجيل الدفع — ' + o.paidBy);
+        render();
+      }
+      break;
+    }
     case 'toggle': { const it = DB.items.find(x => x.id === id); it.available = !it.available; saveState(); toast(it.available ? 'الصنف رجع متاح' : 'الصنف اتقفل (خلص)'); render(); break; }
     case 'itemNew': itemForm(); break;
     case 'itemEdit': itemForm(id); break;
@@ -945,6 +960,7 @@ function printOrder(order) {
       <hr>
       <div style="font-size:12px">أوردر #${order.code} — ${typeLabel(order.type)}${order.table ? ' · ترابيزة ' + order.table : ''}</div>
       <div style="font-size:11px">${new Date(order.createdAt).toLocaleString('ar-EG')}</div>
+      ${order.paid ? `<div style="font-size:11px">مدفوع${order.paidBy ? ' — ' + esc(order.paidBy) : ''}${order.paidAt ? ' — ' + new Date(order.paidAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}
       ${order.splitOf ? `<div style="font-size:11px">جزء من فاتورة #${orig.code || ''}</div>` : ''}
       <hr>
       <table>${(order.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
@@ -1067,7 +1083,7 @@ function bridgePatch(order) {
   if (!key || !order || !order.id) return;
   try {
     const body = {
-      status: order.status, paid: order.paid, table: order.table, type: order.type,
+      status: order.status, paid: order.paid, paidBy: order.paidBy, paidAt: order.paidAt, table: order.table, type: order.type,
       lines: order.lines, subtotal: order.subtotal, total: order.total,
       discount: order.discount, tax: order.tax, service: order.service,
       customer: order.customer, splitOf: order.splitOf, billPart: order.billPart,
