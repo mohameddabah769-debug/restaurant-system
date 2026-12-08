@@ -91,22 +91,46 @@ function pageReservations() {
 }
 
 /* ---------- الرواتب ---------- */
+function payrollRate(st) {
+  const RATES = { 'مدير': 60, 'كاشير': 35, 'شيف مطبخ': 45, 'ويتر': 30, 'دليفري': 30 };
+  return Number(st.rate) || RATES[st.role] || 30;
+}
+function shiftHoursOf(staffId, monthKey) {
+  const now = Date.now();
+  return (DB.shifts || []).filter(s => s && s.staffId === staffId && String(s.openedAt || '').slice(0, 7) === monthKey)
+    .reduce((sum, s) => {
+      const a = new Date(s.openedAt).getTime();
+      const b = s.closedAt ? new Date(s.closedAt).getTime() : now;
+      return sum + Math.max(0, (b - a) / 3600000);
+    }, 0);
+}
 function pagePayroll() {
-  const rows = DB.payroll || [];
-  const total = rows.reduce((s, p) => s + (Number(p.base || 0) + Number(p.bonus || 0) - Number(p.deduction || 0)), 0);
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const staff = (DB.staff || []).filter(s => s.active);
+  const rows = staff.map(st => {
+    const hours = shiftHoursOf(st.id, monthKey);
+    const rate = payrollRate(st);
+    const base = Math.round(hours * rate);
+    const adj = (DB.payroll || []).filter(p => p.staffId === st.id && (p.month || '') === monthKey);
+    const bonus = adj.reduce((a, p) => a + Number(p.bonus || 0), 0);
+    const deduction = adj.reduce((a, p) => a + Number(p.deduction || 0), 0);
+    return { st, hours, rate, base, bonus, deduction, net: base + bonus - deduction };
+  });
+  const total = rows.reduce((a, r) => a + r.net, 0);
+  const totalHours = rows.reduce((a, r) => a + r.hours, 0);
   return `
-    <div class="page-head"><div><div class="page-title">الرواتب</div><div class="page-sub">مرتبات الفريق فوق الشيفتات المسجلة</div></div>
-      <button class="btn primary" data-fact="payNew">+ راتب</button></div>
-    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="kpi-label">إجمالي الشهر</div><div class="kpi-value">${EGP(total)}</div></div></div>
+    <div class="page-head"><div><div class="page-title">الرواتب</div><div class="page-sub">محسوبة من الشيفتات المسجلة — شهر ${esc(monthKey)}</div></div>
+      <button class="btn primary" data-fact="payNew">+ إضافة / خصم</button></div>
+    <div class="kpis" style="margin-bottom:12px">
+      <div class="kpi"><div class="kpi-label">إجمالي الشهر</div><div class="kpi-value">${EGP(total)}</div></div>
+      <div class="kpi"><div class="kpi-label">ساعات الشيفتات</div><div class="kpi-value">${EGP(Math.round(totalHours * 10) / 10)}</div></div>
+    </div>
     <div class="card">
-      ${rows.length ? rows.map(p => {
-        const st = (DB.staff || []).find(x => x.id === p.staffId) || {};
-        const net = Number(p.base || 0) + Number(p.bonus || 0) - Number(p.deduction || 0);
-        return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name || 'موظف')}</div>
-          <div class="row-sub">${esc(p.month || '')} · أساسي ${EGP(p.base)} · إضافي ${EGP(p.bonus)} · خصم ${EGP(p.deduction)}</div></div>
-          <div class="row-price">${EGP(net)}</div></div>`;
-      }).join('') : '<div class="empty">مفيش رواتب مسجلة</div>'}
-    </div>`;
+      ${rows.length ? rows.map(r => `<div class="row"><div class="row-main"><div class="row-name">${esc(r.st.name)} <span class="badge">${esc(r.st.role)}</span></div>
+        <div class="row-sub">${Math.round(r.hours * 10) / 10} ساعة × ${EGP(r.rate)} ج.م · أساسي ${EGP(r.base)} · إضافي ${EGP(r.bonus)} · خصم ${EGP(r.deduction)}</div></div>
+        <div class="row-price">${EGP(r.net)}</div></div>`).join('') : '<div class="empty">مفيش موظفين</div>'}
+    </div>
+    <div class="note" style="margin-top:12px">الأساسي بيتحسب لوحده من ساعات الشيفتات المسجلة على الموظف (شيفت مفتوح لسه بيتحسب لحد دلوقتي). الإضافي والخصم بس اللي بيتسجلوا بإيدك.</div>`;
 }
 
 /* ---------- الأفعال ---------- */
@@ -198,10 +222,10 @@ document.addEventListener('click', e => {
     }
     case 'payNew': {
       const opts = (DB.staff || []).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-      openModal(`<h3>راتب</h3>
+      openModal(`<h3>إضافة / خصم على الراتب</h3>
         <div class="field"><label>الموظف</label><select id="yStaff">${opts}</select></div>
         <div class="field"><label>الشهر</label><input id="yMonth" placeholder="2026-12" value="${new Date().toISOString().slice(0, 7)}"></div>
-        <div class="field"><label>الأساسي</label><input id="yBase" type="number" value="0"></div>
+        <div class="note">الأساسي محسوب من الشيفتات، اكتب هنا الإضافي (بونص) أو الخصم بس.</div>
         <div class="field"><label>إضافي</label><input id="yBonus" type="number" value="0"></div>
         <div class="field"><label>خصم</label><input id="yDed" type="number" value="0"></div>
         <div class="modal-actions"><button class="btn primary" style="flex:1" data-fact="paySave">حفظ</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
@@ -209,7 +233,7 @@ document.addEventListener('click', e => {
     }
     case 'paySave': {
       DB.payroll = DB.payroll || [];
-      DB.payroll.push({ id: 'py' + Date.now(), staffId: ($('#yStaff') || {}).value, month: ($('#yMonth') || {}).value || '', base: Number(($('#yBase') || {}).value) || 0, bonus: Number(($('#yBonus') || {}).value) || 0, deduction: Number(($('#yDed') || {}).value) || 0 });
+      DB.payroll.push({ id: 'py' + Date.now(), staffId: ($('#yStaff') || {}).value, month: ($('#yMonth') || {}).value || new Date().toISOString().slice(0, 7), bonus: Number(($('#yBonus') || {}).value) || 0, deduction: Number(($('#yDed') || {}).value) || 0 });
       saveState(); closeModal(); toast('تم تسجيل الراتب'); render(); break;
     }
     case 'splitOpen': splitOpen(id); break;
