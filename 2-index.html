@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#a8231f">
+<title>القلاية — نظام إدارة المطعم</title>
+<link rel="stylesheet" href="styles.css?v=12">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" id="brandMark">م</div>
+        <div class="brand-text">
+          <div class="brand-name" id="brandName">مطعم الأصيل</div>
+          <div class="brand-sub" id="brandSub">نظام إدارة المطعم — سند ديجيتال</div>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="pill open"><span class="dot"></span> مفتوح</span>
+      </div>
+    </header>
+    <main class="view" id="view"></main>
+  </div>
+</div>
+<nav class="tabbar" id="tabbar"></nav>
+<div id="modal-root"></div>
+<div class="toast" id="toast"><span></span></div>
+<div id="receipt"></div>
+<script src="store.js?v=12"></script>
+<script src="bot.js?v=12"></script>
+<script src="features.js?v=12"></script>
+<script src="app.js?v=12"></script>
+</body>
+</html>
