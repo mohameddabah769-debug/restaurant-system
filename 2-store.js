@@ -186,7 +186,9 @@ function defaultState() {
       minOrder: 0,
       hours: 'OPEN DAILY 11 am - 2 am',
       botGreeting: 'أهلاً بيك في القلاية 🍔 تحب تشوف المنيو ولا تطلب على طول؟',
-      brand: 'سند ديجيتال'
+      brand: 'سند ديجيتال',
+      taxRate: 14,
+      serviceRate: 12
     },
     cats: menu.cats,
     items: menu.items,
@@ -196,6 +198,12 @@ function defaultState() {
     tables: TABLES,
     orders: seedOrders(menu.items),
     customers: {},
+    suppliers: [],
+    purchases: [],
+    waste: [],
+    reservations: [],
+    payroll: [],
+    calls: [],
     nextCode: 1028
   };
 }
@@ -207,6 +215,15 @@ function loadState() {
     const s = JSON.parse(raw);
     if (!s || !s.items || !s.orders) return defaultState();
     s.tables = TABLES;
+    s.suppliers = s.suppliers || [];
+    s.purchases = s.purchases || [];
+    s.waste = s.waste || [];
+    s.reservations = s.reservations || [];
+    s.payroll = s.payroll || [];
+    s.calls = s.calls || [];
+    s.settings = s.settings || {};
+    if (s.settings.taxRate == null) s.settings.taxRate = 14;
+    if (s.settings.serviceRate == null) s.settings.serviceRate = 12;
     return s;
   } catch (e) { return defaultState(); }
 }
@@ -237,12 +254,17 @@ function createOrder(o) {
   const code = DB.nextCode++;
   const fee = o.type === 'delivery' ? Number(DB.settings.fee || 0) : 0;
   const subtotal = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
+  const discountType = o.discountType === 'pct' ? 'pct' : 'amount';
+  const discount = discountType === 'pct' ? Math.round(subtotal * (Number(o.discount) || 0)) / 100 : (Number(o.discount) || 0);
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = Math.round(taxable * (Number(DB.settings.taxRate) || 0)) / 100;
+  const service = Math.round(taxable * (Number(DB.settings.serviceRate) || 0)) / 100;
   const order = {
-    id: 'o' + code, code, createdAt: new Date().toISOString(),
+    id: 'o' + code, code, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     type: o.type, status: 'new', payment: o.payment || 'cash', source: o.source || 'cashier',
     table: o.table || null, staffId: o.staffId || null, paid: !!o.paid,
     customer: o.customer || { name: 'عميل', phone: '', address: '' },
-    lines: o.lines, subtotal, fee, total: subtotal + fee
+    lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service
   };
   DB.orders.push(order);
   if (order.customer.phone && order.customer.address) {
@@ -256,6 +278,7 @@ function setOrderStatus(id, status) {
   const o = DB.orders.find(x => x.id === id);
   if (!o) return;
   o.status = status;
+  o.updatedAt = new Date().toISOString();
   saveState();
 }
 
