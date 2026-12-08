@@ -483,8 +483,9 @@ function pageStock() {
       ${DB.stock.map(s => `<div class="row">
         <div class="row-main">
           <div class="row-name">${esc(s.name)} ${s.qty <= s.min ? '<span class="badge new">قرب يخلص</span>' : ''}</div>
-          <div class="row-sub">الحد الأدنى ${s.min} ${esc(s.unit)}</div>
+          <div class="row-sub">الحد الأدنى ${s.min} ${esc(s.unit)} · تكلفة الوحدة ${EGP(s.cost || 0)} ج.م · قيمة المخزون ${EGP(Math.round((Number(s.cost) || 0) * (Number(s.qty) || 0)))} ج.م</div>
         </div>
+        <button class="btn sm" data-act="stockCost" data-id="${s.id}">تكلفة</button>
         <div class="qty"><button data-act="stockAdj" data-id="${s.id}" data-v="-1">−</button><span>${s.qty} ${esc(s.unit)}</span><button data-act="stockAdj" data-id="${s.id}" data-v="1">+</button></div>
       </div>`).join('')}
     </div>`;
@@ -789,16 +790,31 @@ document.addEventListener('click', e => {
     case 'posSavePrint': savePos(true); break;
     case 'print': printOrder(DB.orders.find(o => o.id === id)); break;
     case 'stockAdj': { const s = DB.stock.find(x => x.id === id); s.qty = Math.max(0, s.qty + Number(v)); saveState(); render(); break; }
+    case 'stockCost': {
+      const st = DB.stock.find(x => x.id === id);
+      if (!st) break;
+      openModal(`<h3>تكلفة الوحدة — ${esc(st.name)}</h3>
+        <div class="field"><label>سعر الوحدة (${esc(st.unit)}) بالجنيه</label><input id="stCostEdit" type="number" value="${Number(st.cost) || 0}"></div>
+        <div class="note">التكلفة دي هي اللي بتتحسب عليها قيمة الهالك والتالف.</div>
+        <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="stockCostSave" data-id="${st.id}">حفظ</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
+      break;
+    }
+    case 'stockCostSave': {
+      const st = DB.stock.find(x => x.id === id);
+      if (st) { st.cost = Math.max(0, Number(($('#stCostEdit') || {}).value) || 0); saveState(); toast('تم تحديث التكلفة'); }
+      closeModal(); render(); break;
+    }
     case 'stockNew': openModal(`<h3>صنف جديد للمخزن</h3>
       <div class="field"><label>الاسم</label><input id="stName"></div>
       <div class="field"><label>الوحدة</label><input id="stUnit" placeholder="كجم / لتر / علبة"></div>
       <div class="field"><label>الكمية</label><input id="stQty" type="number" value="0"></div>
       <div class="field"><label>الحد الأدنى</label><input id="stMin" type="number" value="0"></div>
+      <div class="field"><label>تكلفة الوحدة (ج.م)</label><input id="stCost" type="number" value="0"></div>
       <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="stockSave">حفظ</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`); break;
     case 'stockSave': {
       const name = $('#stName').value.trim();
       if (!name) { toast('اكتب الاسم'); return; }
-      DB.stock.push({ id: 'st' + Date.now(), name, unit: $('#stUnit').value.trim() || 'قطعة', qty: Number($('#stQty').value) || 0, min: Number($('#stMin').value) || 0 });
+      DB.stock.push({ id: 'st' + Date.now(), name, unit: $('#stUnit').value.trim() || 'قطعة', qty: Number($('#stQty').value) || 0, min: Number($('#stMin').value) || 0, cost: Number(($('#stCost') || {}).value) || 0 });
       saveState(); closeModal(); toast('تم الحفظ'); break;
     }
     case 'saveSettings': {
