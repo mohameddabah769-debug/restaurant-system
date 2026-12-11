@@ -219,6 +219,18 @@ function seedRecipes(items) {
   add('تشيز فرايز', [{ stockId: 'st8', qty: 0.2 }, { stockId: 'st5', qty: 0.03 }, { stockId: 'st9', qty: 0.05 }]);
   add('راب تشكن بطاطس', [{ stockId: 'st1', qty: 0.15 }, { stockId: 'st7', qty: 1 }, { stockId: 'st8', qty: 0.1 }]);
   add('فراير برجر', [{ stockId: 'st1', qty: 0.18 }, { stockId: 'st6', qty: 1 }]);
+  const byCat = {
+    rap: [{ stockId: 'st1', qty: 0.15 }, { stockId: 'st7', qty: 1 }, { stockId: 'st8', qty: 0.1 }],
+    burger: [{ stockId: 'st1', qty: 0.18 }, { stockId: 'st6', qty: 1 }],
+    chicken: [{ stockId: 'st1', qty: 0.2 }, { stockId: 'st8', qty: 0.15 }, { stockId: 'st9', qty: 0.05 }],
+    meals: [{ stockId: 'st1', qty: 0.25 }, { stockId: 'st6', qty: 1 }, { stockId: 'st8', qty: 0.2 }],
+    additions: [{ stockId: 'st8', qty: 0.15 }, { stockId: 'st9', qty: 0.05 }]
+  };
+  (items || []).forEach(it => {
+    if (R[it.id]) return;
+    const d = byCat[it.cat];
+    if (d && d.length) R[it.id] = d.map(x => ({ stockId: x.stockId, qty: x.qty }));
+  });
   return R;
 }
 
@@ -318,6 +330,7 @@ function loadState() {
     s.suppliers = s.suppliers || [];
     s.recipes = s.recipes || {};
     if (!Object.keys(s.recipes).length) s.recipes = seedRecipes(s.items);
+    else { const def = seedRecipes(s.items); Object.keys(def).forEach(k => { if (!(k in s.recipes)) s.recipes[k] = def[k]; }); }
     s.stockMoves = s.stockMoves || [];
     s.counts = s.counts || [];
     (s.orders || []).forEach(o => { if (o && o.stockDone === undefined) o.stockDone = true; });
