@@ -337,6 +337,7 @@ function pageMenu() {
           </div>
           <div class="row-price">${i.sizes ? i.sizes.map(x => x.label + ' ' + x.price).join(' · ') : EGP(i.price)}</div>
           <button class="switch ${i.available ? 'on' : ''}" data-act="toggle" data-id="${i.id}" title="متاح / خلص"></button>
+          <button class="btn sm" data-act="recipeOpen" data-id="${i.id}">الوصفة</button>
           <button class="icon-btn" data-act="itemEdit" data-id="${i.id}" title="تعديل">${ic('pencil', 15)}</button>
         </div>`).join('') : '<div class="empty">مفيش أصناف في القسم ده</div>'}
     </div>`;
@@ -483,11 +484,62 @@ function pageReports() {
     </div>`;
 }
 
+
+/* ===== وصفة الصنف / الجرد / أوامر الشراء ===== */
+function recipeModal(id) {
+  const it = DB.items.find(x => x.id === id);
+  if (!it) return;
+  const rows = ((DB.recipes || {})[id] || []);
+  openModal(`<h3>وصفة: ${esc(it.name)}</h3>
+    <div class="note">كل مكوّن بيتخصم من المخزون أوتوماتيك مع كل وحدة تتبيع.</div>
+    <div id="recRows" class="stack" style="margin-top:10px">
+      ${rows.map((r, ix) => `<div class="row" data-rec="${ix}">
+        <select class="recStock">${DB.stock.map(s => `<option value="${s.id}" ${s.id === r.stockId ? 'selected' : ''}>${esc(s.name)} (${esc(s.unit)})</option>`).join('')}</select>
+        <input class="recQty" type="number" step="0.001" value="${r.qty}" style="width:90px">
+        <button class="btn sm ghost" data-act="recDel" data-v="${ix}">حذف</button>
+      </div>`).join('') || '<div class="empty">مفيش مكوّنات</div>'}
+    </div>
+    <button class="btn sm" style="margin-top:8px" data-act="recAdd">+ مكوّن</button>
+    <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="recSave" data-id="${id}">حفظ الوصفة</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
+}
+function recRead() {
+  const out = [];
+  document.querySelectorAll('#recRows .row').forEach(r => {
+    const s = r.querySelector('.recStock'), q = r.querySelector('.recQty');
+    if (s && q && Number(q.value) > 0) out.push({ stockId: s.value, qty: Number(q.value) });
+  });
+  return out;
+}
+function countModal() {
+  openModal(`<h3>جرد المخزون</h3>
+    <div class="note">اكتب الكمية الفعلية اللي عدّيتها، والنظام هيحسب الفرق ويظبط المخزون.</div>
+    <div class="stack" style="margin-top:10px">
+      ${DB.stock.map(s => `<div class="row">
+        <div class="row-main"><div class="row-name">${esc(s.name)}</div><div class="row-sub">النظام: ${s.qty} ${esc(s.unit)}</div></div>
+        <input class="cntQty" data-id="${s.id}" type="number" step="0.001" placeholder="${s.qty}" style="width:100px">
+      </div>`).join('')}
+    </div>
+    <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="countSave">حفظ الجرد</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
+}
+function poModal() {
+  const low = DB.stock.filter(s => Number(s.qty) <= Number(s.min));
+  const list = low.length ? low : DB.stock;
+  openModal(`<h3>أمر شراء</h3>
+    <div class="note">${low.length ? 'الأصناف دي وصلت للحد الأدنى — عدّل الكميات واطلب.' : 'مفيش أصناف تحت الحد الأدنى، بس تقدر تطلب أي صنف.'}</div>
+    <div class="stack" style="margin-top:10px">
+      ${list.map(s => `<div class="row">
+        <div class="row-main"><div class="row-name">${esc(s.name)}</div><div class="row-sub">المتاح ${s.qty} ${esc(s.unit)} · الحد الأدنى ${s.min} · تكلفة ${EGP(s.cost || 0)}</div></div>
+        <input class="poQty" data-id="${s.id}" type="number" step="0.001" placeholder="0" style="width:100px">
+      </div>`).join('')}
+    </div>
+    <div class="field" style="margin-top:10px"><label>المورد (اختياري)</label><input id="poSupplier" placeholder="اسم المورد"></div>
+    <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="poSave">إنشاء الأمر</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
+}
 function pageStock() {
   return `
     <div class="page-head">
       <div><div class="page-title">المخزون</div><div class="page-sub">${DB.stock.filter(s => s.qty <= s.min).length} صنف محتاج طلب</div></div>
-      <button class="btn primary" data-act="stockNew">+ صنف للمخزن</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="countOpen">جرد المخزون</button><button class="btn" data-act="poOpen">أمر شراء</button><button class="btn primary" data-act="stockNew">+ صنف للمخزن</button></div>
     </div>
     <div class="card">
       ${DB.stock.map(s => `<div class="row">
@@ -496,8 +548,20 @@ function pageStock() {
           <div class="row-sub">الحد الأدنى ${s.min} ${esc(s.unit)} · تكلفة الوحدة ${EGP(s.cost || 0)} · قيمة المخزون ${EGP(Math.round((Number(s.cost) || 0) * (Number(s.qty) || 0)))}</div>
         </div>
         <button class="btn sm" data-act="stockCost" data-id="${s.id}">تكلفة</button>
+        <button class="btn sm" data-act="stockMoves" data-id="${s.id}">حركة</button>
         <div class="qty"><button data-act="stockAdj" data-id="${s.id}" data-v="-1">−</button><span>${s.qty} ${esc(s.unit)}</span><button data-act="stockAdj" data-id="${s.id}" data-v="1">+</button></div>
       </div>`).join('')}
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">أوامر الشراء</div></div>
+      ${(DB.purchases || []).slice(-6).reverse().map(p => `<div class="row">
+        <div class="row-main"><div class="row-name">${esc(p.supplier || 'مورد')} · ${EGP(p.total || 0)}</div><div class="row-sub">${new Date(p.at).toLocaleString('ar-EG')} · ${(p.lines || []).length} صنف · ${p.received ? 'اتستلم' : 'مستني'}</div></div>
+        ${p.received ? '<span class="badge">اتستلم</span>' : `<button class="btn sm primary" data-act="poReceive" data-id="${p.id}">استلام</button>`}
+      </div>`).join('') || '<div class="empty">مفيش أوامر شراء لسه</div>'}
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">آخر جرد</div></div>
+      ${(DB.counts || []).slice(-1).map(c => `<div class="row"><div class="row-main"><div class="row-name">${new Date(c.at).toLocaleString('ar-EG')}</div><div class="row-sub">${(c.lines || []).filter(l => l.diff !== 0).length} صنف فيه فرق من ${(c.lines || []).length}</div></div></div>`).join('') || '<div class="empty">معملتش جرد لسه</div>'}
     </div>`;
 }
 
@@ -749,6 +813,78 @@ document.addEventListener('click', e => {
     case 'toggle': { const it = DB.items.find(x => x.id === id); it.available = !it.available; saveState(); toast(it.available ? 'الصنف رجع متاح' : 'الصنف اتقفل (خلص)'); render(); break; }
     case 'itemNew': itemForm(); break;
     case 'itemEdit': itemForm(id); break;
+    case 'recipeOpen': recipeModal(id); break;
+    case 'recAdd': {
+      const it = DB.items.find(x => x.id === (document.querySelector('.modal button[data-act="recSave"]') || {}).dataset.id);
+      if (!it) break;
+      DB.recipes = DB.recipes || {};
+      DB.recipes[it.id] = recRead();
+      recipeModal(it.id);
+      document.querySelectorAll('#recRows').length;
+      break;
+    }
+    case 'recDel': {
+      const it = DB.items.find(x => x.id === (document.querySelector('.modal button[data-act="recSave"]') || {}).dataset.id);
+      if (!it) break;
+      DB.recipes = DB.recipes || {};
+      const list = recRead();
+      list.splice(Number(v), 1);
+      DB.recipes[it.id] = list;
+      recipeModal(it.id);
+      break;
+    }
+    case 'recSave': {
+      DB.recipes = DB.recipes || {};
+      DB.recipes[id] = recRead();
+      saveState(); closeModal(); toast('تم حفظ الوصفة'); break;
+    }
+    case 'countOpen': countModal(); break;
+    case 'countSave': {
+      const lines = [];
+      document.querySelectorAll('.cntQty').forEach(inp => {
+        if (inp.value === '') return;
+        const it = DB.stock.find(x => x.id === inp.dataset.id);
+        if (!it) return;
+        const actual = Number(inp.value) || 0, sys = Number(it.qty) || 0;
+        lines.push({ stockId: it.id, name: it.name, sys, actual, diff: Math.round((actual - sys) * 1000) / 1000 });
+        it.qty = actual;
+      });
+      if (!lines.length) { toast('مفيش أرقام في الجرد'); return; }
+      DB.counts = DB.counts || [];
+      DB.counts.push({ id: 'cn' + Date.now(), at: new Date().toISOString(), lines });
+      saveState(); closeModal(); toast('تم حفظ الجرد'); render(); break;
+    }
+    case 'poOpen': poModal(); break;
+    case 'poSave': {
+      const lines = [];
+      document.querySelectorAll('.poQty').forEach(inp => {
+        const q = Number(inp.value) || 0;
+        if (!q) return;
+        const it = DB.stock.find(x => x.id === inp.dataset.id);
+        if (!it) return;
+        lines.push({ stockId: it.id, name: it.name, qty: q, cost: Number(it.cost) || 0 });
+      });
+      if (!lines.length) { toast('اكتب كمية صنف واحد على الأقل'); return; }
+      const total = lines.reduce((a, l) => a + l.qty * l.cost, 0);
+      DB.purchases = DB.purchases || [];
+      DB.purchases.push({ id: 'po' + Date.now(), at: new Date().toISOString(), supplier: ($('#poSupplier') || {}).value || '', lines, total, received: false });
+      saveState(); closeModal(); toast('تم إنشاء أمر الشراء'); render(); break;
+    }
+    case 'poReceive': {
+      const p = (DB.purchases || []).find(x => x.id === id);
+      if (!p || p.received) break;
+      (p.lines || []).forEach(l => { const it = DB.stock.find(x => x.id === l.stockId); if (it) it.qty = Math.round((Number(it.qty) + Number(l.qty)) * 1000) / 1000; });
+      p.received = true; p.receivedAt = new Date().toISOString();
+      saveState(); toast('تم استلام أمر الشراء وتحديث المخزون'); render(); break;
+    }
+    case 'stockMoves': {
+      const it = DB.stock.find(x => x.id === id);
+      const mv = (DB.stockMoves || []).filter(m => m.stockId === id).slice(-20).reverse();
+      openModal(`<h3>حركة المخزون — ${esc(it ? it.name : '')}</h3>
+        ${mv.length ? mv.map(m => `<div class="row"><div class="row-main"><div class="row-name">${m.qty > 0 ? '+' : ''}${m.qty} ${esc(it ? it.unit : '')}</div><div class="row-sub">${m.orderCode ? 'أوردر #' + m.orderCode : ''} · ${new Date(m.at).toLocaleString('ar-EG')}</div></div><div class="row-price">${m.after}</div></div>`).join('') : '<div class="empty">مفيش حركة</div>'}
+        <div class="modal-actions"><button class="btn ghost" data-act="closeModal">تمام</button></div>`);
+      break;
+    }
     case 'itemSave': {
       const name = $('#itName').value.trim(), cat = $('#itCat').value, price = Number($('#itPrice').value), desc = $('#itDesc').value.trim();
       if (!name || !price) { toast('اكتب الاسم والسعر'); return; }
@@ -1038,6 +1174,8 @@ function savePos(withPrint) {
     discount: p.discount, discountType: p.discountType,
     lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] }))
   });
+  deductForOrder(DB, order);
+  saveState();
   bridgePush(order);
   UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount' };
   toast('تم حفظ الأوردر #' + order.code);
