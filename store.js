@@ -224,9 +224,14 @@ function defaultState() {
       botGreeting: 'أهلاً بيك في القلاية 🍔 تحب تشوف المنيو ولا تطلب على طول؟',
       brand: 'سند ديجيتال',
       taxRate: 14,
-      serviceRate: 12
+      serviceRate: 12,
+      stations: [
+        { id: 'kitchen', name: 'المطبخ' },
+        { id: 'fryer', name: 'الفراير' },
+        { id: 'bar', name: 'البار' }
+      ]
     },
-    cats: menu.cats,
+    cats: menu.cats.map(c => Object.assign({ station: c.id === 'chicken' ? 'fryer' : 'kitchen' }, c)),
     items: menu.items,
     stock: seedStock(),
     branches: seedBranches(),
@@ -253,6 +258,9 @@ function loadState() {
     const s = JSON.parse(raw);
     if (!s || !s.items || !s.orders) return defaultState();
     s.tables = TABLES;
+    s.settings = s.settings || {};
+    if (!Array.isArray(s.settings.stations) || !s.settings.stations.length) s.settings.stations = [{ id: 'kitchen', name: 'المطبخ' }, { id: 'fryer', name: 'الفراير' }, { id: 'bar', name: 'البار' }];
+    (s.cats || []).forEach(c => { if (c && !c.station) c.station = c.id === 'chicken' ? 'fryer' : 'kitchen'; });
     (s.items || []).forEach(it => { if (it && !Array.isArray(it.opts)) it.opts = defaultOptsFor(it.cat); });
     s.suppliers = s.suppliers || [];
     s.purchases = s.purchases || [];
