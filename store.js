@@ -296,6 +296,7 @@ function defaultState() {
     coupons: seedCoupons(),
     offers: seedOffers(),
     expenses: [],
+    outbox: [],
     suppliers: [],
     purchases: [],
     waste: seedWaste(),
@@ -339,6 +340,7 @@ function loadState() {
     s.coupons = s.coupons || seedCoupons();
     s.offers = s.offers || seedOffers();
     s.expenses = s.expenses || [];
+    s.outbox = s.outbox || [];
     s.customers = s.customers || {};
     (s.orders || []).forEach(o => { if (o && o.stockDone === undefined) o.stockDone = true; });
     s.purchases = s.purchases || [];
