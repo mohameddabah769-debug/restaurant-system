@@ -39,6 +39,7 @@ const PAGES = [
   { id: 'reports', label: 'التقارير', icon: 'chart' },
   { id: 'stock', label: 'المخزون', icon: 'box' },
   { id: 'staff', label: 'فريق العمل', icon: 'users' },
+  { id: 'customers', label: 'العملاء والولاء', icon: 'users' },
   { id: 'kitchen', label: 'شاشة المطبخ', icon: 'bell' },
   { id: 'barista', label: 'شاشة البارستا', icon: 'bell' },
   { id: 'reservations', label: 'الحجوزات', icon: 'calendar' },
@@ -54,7 +55,7 @@ const UI = {
   orderFilter: 'all',
   menuCat: 'all',
   range: 7,
-  pos: { cart: [], type: 'delivery', payment: 'cash', name: '', phone: '', address: '', discount: 0, discountType: 'amount' },
+  pos: { cart: [], type: 'delivery', payment: 'cash', name: '', phone: '', address: '', discount: 0, discountType: 'amount', coupon: '' },
   chat: [], chatPhone: '01098765432', typing: false, modal: null
 };
 
@@ -146,7 +147,7 @@ function render() {
     return;
   }
   renderShell();
-  const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, kitchen: pageKitchen, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
+  const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, kitchen: pageKitchen, customers: pageCustomers, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
   $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div><bdi dir="ltr">Eng. Mohamed M. Dabah</bdi></div><div>رقم تليفون: <bdi dir="ltr">+201501084747</bdi></div></div>';
   if (UI.page === 'bot') {
     const body = $('#chatBody');
@@ -347,7 +348,9 @@ function pagePos() {
   const p = UI.pos;
   const sub = p.cart.reduce((s, l) => s + l.price * l.qty, 0);
   const fee = p.type === 'delivery' ? Number(DB.settings.fee || 0) : 0;
-  const disc = p.discountType === 'pct' ? Math.round(sub * (Number(p.discount || 0))) / 100 : Number(p.discount || 0);
+  let disc = p.discountType === 'pct' ? Math.round(sub * (Number(p.discount || 0))) / 100 : Number(p.discount || 0);
+  const cp = p.coupon ? couponDiscount(p.coupon, sub) : null;
+  if (cp && cp.ok) disc = disc + cp.value;
   const taxable = Math.max(0, sub - disc);
   const taxRate = Number(DB.settings.taxRate || 0);
   const svcRate = Number(DB.settings.serviceRate || 0);
@@ -393,6 +396,13 @@ function pagePos() {
               <div class="field"><label>خصم على الفاتورة</label>
                 <div class="seg">${[['amount', 'مبلغ'], ['pct', 'نسبة %']].map(t => `<button class="${p.discountType === t[0] ? 'active' : ''}" data-act="posDiscType" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
                 <input id="posDisc" type="number" value="${Number(p.discount || 0)}" placeholder="0">
+              </div>
+              <div class="field"><label>كوبون خصم (اختياري)</label>
+                <div style="display:flex;gap:6px">
+                  <input id="posCoupon" value="${esc(p.coupon || '')}" placeholder="كود الكوبون" style="flex:1" dir="ltr">
+                  <button class="btn sm" data-act="posCoupon">تطبيق</button>
+                </div>
+                ${p.coupon ? `<div class="row-sub">كوبون مطبّق: <b dir="ltr">${esc(p.coupon)}</b> <button class="btn sm ghost" data-act="posCouponClear">شيل</button></div>` : ''}
               </div>
               <div class="field"><label>طريقة الدفع</label>
                 <div class="seg">${[['cash', 'كاش'], ['visa', 'فيزا'], ['instapay', 'انستاباي']].map(t => `<button class="${p.payment === t[0] ? 'active' : ''}" data-act="posPay" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
@@ -535,6 +545,40 @@ function poModal() {
     <div class="field" style="margin-top:10px"><label>المورد (اختياري)</label><input id="poSupplier" placeholder="اسم المورد"></div>
     <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="poSave">إنشاء الأمر</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
 }
+
+/* ===== العملاء والولاء والكوبونات ===== */
+function pageCustomers() {
+  const list = Object.keys(DB.customers || {}).map(k => Object.assign({ key: k }, DB.customers[k]))
+    .sort((a, b) => (Number(b.total) || 0) - (Number(a.total) || 0));
+  const totalPoints = list.reduce((s, c) => s + (Number(c.points) || 0), 0);
+  return `
+    <div class="page-head"><div><div class="page-title">العملاء والولاء</div><div class="page-sub">${list.length} عميل · ${totalPoints} نقطة متاحة</div></div></div>
+    <div class="card">
+      <div class="card-head"><div class="card-title">العملاء</div></div>
+      ${list.length ? list.map(c => `<div class="row">
+        <div class="row-main">
+          <div class="row-name">${esc(c.name || 'عميل')}</div>
+          <div class="row-sub">${c.phone ? num(esc(c.phone)) + ' · ' : ''}${c.visits || 0} زيارة · ${EGP(c.total || 0)} إجمالي${c.lastAt ? ' · آخر زيارة ' + new Date(c.lastAt).toLocaleDateString('ar-EG') : ''}</div>
+        </div>
+        <div class="row-price">${c.points || 0} نقطة</div>
+      </div>`).join('') : '<div class="empty">لسه مفيش عملاء — أول أوردر باسم ورقم عميل هيظهر هنا</div>'}
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">كوبونات الخصم</div></div>
+      ${(DB.coupons || []).map(c => `<div class="row">
+        <div class="row-main"><div class="row-name" dir="ltr">${esc(c.code)}</div><div class="row-sub">${c.type === 'pct' ? c.value + '% خصم' : EGP(c.value) + ' خصم'} · من ${EGP(c.min || 0)} · استُخدم ${c.used || 0} مرة</div></div>
+        <button class="btn sm ${c.active ? '' : 'ghost'}" data-act="couponToggle" data-id="${esc(c.code)}">${c.active ? 'موقوف' : 'شغّله'}</button>
+      </div>`).join('') || '<div class="empty">مفيش كوبونات</div>'}
+      <div class="card-pad" style="display:flex;gap:6px;flex-wrap:wrap">
+        <input id="cpCode" placeholder="كود جديد" dir="ltr" style="flex:1;min-width:120px">
+        <input id="cpValue" type="number" placeholder="القيمة" style="width:90px">
+        <select id="cpType"><option value="pct">%</option><option value="amount">ج.م</option></select>
+        <input id="cpMin" type="number" placeholder="أقل أوردر" style="width:110px">
+        <button class="btn primary" data-act="couponNew">إضافة كوبون</button>
+      </div>
+    </div>`;
+}
+
 function pageStock() {
   return `
     <div class="page-head">
@@ -814,6 +858,21 @@ document.addEventListener('click', e => {
     case 'itemNew': itemForm(); break;
     case 'itemEdit': itemForm(id); break;
     case 'recipeOpen': recipeModal(id); break;
+    case 'couponToggle': {
+      const c = findCoupon(id); if (!c) break;
+      c.active = !c.active; saveState(); toast(c.active ? 'الكوبون اشتغل' : 'الكوبون اتوقف'); render(); break;
+    }
+    case 'couponNew': {
+      const code = (($('#cpCode') || {}).value || '').trim().toUpperCase();
+      const value = Number(($('#cpValue') || {}).value) || 0;
+      const type = ($('#cpType') || {}).value || 'pct';
+      const min = Number(($('#cpMin') || {}).value) || 0;
+      if (!code || !value) { toast('اكتب الكود والقيمة'); return; }
+      if (findCoupon(code)) { toast('الكود موجود بالفعل'); return; }
+      DB.coupons = DB.coupons || [];
+      DB.coupons.push({ code, type, value, min, active: true, used: 0 });
+      saveState(); toast('تم إضافة الكوبون'); render(); break;
+    }
     case 'recAdd': {
       const it = DB.items.find(x => x.id === (document.querySelector('.modal button[data-act="recSave"]') || {}).dataset.id);
       if (!it) break;
@@ -989,6 +1048,15 @@ document.addEventListener('click', e => {
       break;
     }
     case 'posPay': UI.pos.payment = id; render(); break;
+    case 'posCoupon': {
+      const code = (($('#posCoupon') || {}).value || '').trim();
+      if (!code) { toast('اكتب كود الكوبون'); return; }
+      const sub = UI.pos.cart.reduce((s, l) => s + l.price * l.qty, 0);
+      const r = couponDiscount(code, sub);
+      if (!r.ok) { toast(r.msg); return; }
+      UI.pos.coupon = r.coupon.code; toast(r.msg); render(); break;
+    }
+    case 'posCouponClear': UI.pos.coupon = ''; render(); break;
     case 'posDiscType': {
       const d = $('#posDisc'); if (d) UI.pos.discount = Number(d.value) || 0;
       const nm = $('#posName'); if (nm) UI.pos.name = nm.value;
@@ -1171,13 +1239,13 @@ function savePos(withPrint) {
     type: p.type, payment: p.payment, source: 'cashier', table: p.type === 'dinein' ? p.table : null,
     staffId: shift.staffId || null, shiftId: shift.id, branchId: DB.branchId,
     customer: { name: p.name || 'عميل', phone: p.phone, address: p.type === 'delivery' ? p.address : '' },
-    discount: p.discount, discountType: p.discountType,
+    discount: p.discount, discountType: p.discountType, coupon: p.coupon || '',
     lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] }))
   });
   deductForOrder(DB, order);
   saveState();
   bridgePush(order);
-  UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount' };
+  UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount', coupon: '' };
   toast('تم حفظ الأوردر #' + order.code);
   render();
   if (withPrint) printOrder(order);
