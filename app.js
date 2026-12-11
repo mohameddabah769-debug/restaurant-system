@@ -55,7 +55,7 @@ const UI = {
   orderFilter: 'all',
   menuCat: 'all',
   range: 7,
-  pos: { cart: [], type: 'delivery', payment: 'cash', name: '', phone: '', address: '', discount: 0, discountType: 'amount', coupon: '' },
+  pos: { cart: [], type: 'delivery', payment: 'cash', name: '', phone: '', address: '', discount: 0, discountType: 'amount', coupon: '', usePoints: 0 },
   chat: [], chatPhone: '01098765432', typing: false, modal: null
 };
 
@@ -322,6 +322,12 @@ function pageBot() {
 
 
 /* ===== تكلفة وربحية الصنف ===== */
+function custPoints(phone) {
+  const c = (DB.customers || {})[String(phone || '').trim()];
+  return c ? (Number(c.points) || 0) : 0;
+}
+function pointsValue(pts) { return Math.round(Number(pts || 0) * 10) / 100; }
+
 function itemCost(it) {
   const rec = ((DB.recipes || {})[it && it.id] || []);
   return rec.reduce((s, r) => {
@@ -369,6 +375,9 @@ function pagePos() {
   let disc = p.discountType === 'pct' ? Math.round(sub * (Number(p.discount || 0))) / 100 : Number(p.discount || 0);
   const cp = p.coupon ? couponDiscount(p.coupon, sub) : null;
   if (cp && cp.ok) disc = disc + cp.value;
+  const ptsUsed = Math.min(Number(p.usePoints) || 0, custPoints(p.phone));
+  const ptsDisc = pointsValue(ptsUsed);
+  if (ptsDisc) disc = disc + ptsDisc;
   const taxable = Math.max(0, sub - disc);
   const taxRate = Number(DB.settings.taxRate || 0);
   const svcRate = Number(DB.settings.serviceRate || 0);
@@ -422,6 +431,13 @@ function pagePos() {
                 </div>
                 ${p.coupon ? `<div class="row-sub">كوبون مطبّق: <b dir="ltr">${esc(p.coupon)}</b> <button class="btn sm ghost" data-act="posCouponClear">شيل</button></div>` : ''}
               </div>
+              <div class="field"><label>نقاط الولاء</label>
+                <div class="row-sub">العميل عنده <b>${custPoints(p.phone)}</b> نقطة (100 نقطة = 10 ج.م خصم)</div>
+                <div style="display:flex;gap:6px;margin-top:6px">
+                  <input id="posPoints" type="number" min="0" value="${Number(p.usePoints) || 0}" placeholder="نقاط تستخدمها" style="flex:1">
+                  <button class="btn sm" data-act="posUsePoints">تطبيق</button>
+                </div>
+              </div>
               <div class="field"><label>طريقة الدفع</label>
                 <div class="seg">${[['cash', 'كاش'], ['visa', 'فيزا'], ['instapay', 'انستاباي']].map(t => `<button class="${p.payment === t[0] ? 'active' : ''}" data-act="posPay" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
               </div>
@@ -429,6 +445,7 @@ function pagePos() {
             <div style="font-size:13px;color:var(--muted)">
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>الإجمالي الفرعي</span><span>${EGP(sub)}</span></div>
               ${disc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خصم</span><span>− ${EGP(disc)}</span></div>` : ''}
+              ${ptsDisc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>نقاط ولاء (${ptsUsed} نقطة)</span><span>− ${EGP(ptsDisc)}</span></div>` : ''}
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>التوصيل</span><span>${EGP(fee)}</span></div>
               ${tax ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة ${taxRate}%</span><span>${EGP(tax)}</span></div>` : ''}
               ${service ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خدمة ${svcRate}%</span><span>${EGP(service)}</span></div>` : ''}
@@ -1083,6 +1100,17 @@ document.addEventListener('click', e => {
       UI.pos.coupon = r.coupon.code; toast(r.msg); render(); break;
     }
     case 'posCouponClear': UI.pos.coupon = ''; render(); break;
+    case 'posUsePoints': {
+      const nmEl = $('#posName'), phEl = $('#posPhone');
+      if (nmEl) UI.pos.name = nmEl.value;
+      if (phEl) UI.pos.phone = phEl.value;
+      const want = Number((($('#posPoints') || {}).value) || 0);
+      const have = custPoints(UI.pos.phone);
+      if (!have) { toast('مفيش نقاط على رقم العميل ده'); return; }
+      UI.pos.usePoints = Math.max(0, Math.min(want, have));
+      toast('هنخصم ' + UI.pos.usePoints + ' نقطة = ' + pointsValue(UI.pos.usePoints) + ' ج.م');
+      render(); break;
+    }
     case 'posDiscType': {
       const d = $('#posDisc'); if (d) UI.pos.discount = Number(d.value) || 0;
       const nm = $('#posName'); if (nm) UI.pos.name = nm.value;
@@ -1265,13 +1293,13 @@ function savePos(withPrint) {
     type: p.type, payment: p.payment, source: 'cashier', table: p.type === 'dinein' ? p.table : null,
     staffId: shift.staffId || null, shiftId: shift.id, branchId: DB.branchId,
     customer: { name: p.name || 'عميل', phone: p.phone, address: p.type === 'delivery' ? p.address : '' },
-    discount: p.discount, discountType: p.discountType, coupon: p.coupon || '',
+    discount: p.discount, discountType: p.discountType, coupon: p.coupon || '', usePoints: p.usePoints || 0,
     lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] }))
   });
   deductForOrder(DB, order);
   saveState();
   bridgePush(order);
-  UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount', coupon: '' };
+  UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount', coupon: '', usePoints: 0 };
   toast('تم حفظ الأوردر #' + order.code);
   render();
   if (withPrint) printOrder(order);
