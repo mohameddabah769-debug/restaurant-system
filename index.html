@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#a8231f">
 <title>القلاية — نظام إدارة المطعم</title>
-<link rel="stylesheet" href="styles.css?v=51">
+<link rel="stylesheet" href="styles.css?v=52">
 </head>
 <body>
 <div class="app">
@@ -31,15 +31,15 @@
 <div id="modal-root"></div>
 <div class="toast" id="toast"><span></span></div>
 <div id="receipt"></div>
-<script src="store.js?v=51"></script>
-<script src="bot.js?v=51"></script>
-<script src="features.js?v=51"></script>
+<script src="store.js?v=52"></script>
+<script src="bot.js?v=52"></script>
+<script src="features.js?v=52"></script>
 <div id="offlineBadge" style="display:none;position:fixed;bottom:8px;left:8px;z-index:9999;background:#a8231f;color:#fff;padding:6px 10px;border-radius:999px;font:600 11px system-ui">أوفلاين — الشغل محفوظ على الجهاز</div>
 <script>
 window.addEventListener('offline', function(){ var b=document.getElementById('offlineBadge'); if(b) b.style.display='inline-block'; });
 window.addEventListener('online', function(){ var b=document.getElementById('offlineBadge'); if(b) b.style.display='none'; });
 </script>
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
