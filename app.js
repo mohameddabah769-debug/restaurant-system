@@ -759,7 +759,7 @@ document.addEventListener('click', e => {
       addPosLine(it, null);
       break;
     }
-    case 'pickSize': if (UI.pick) { UI.pick.size = Number(id); render(); } break;
+    case 'pickSize': if (UI.pick) { UI.pick.size = Number(id); optsModal(itemById(UI.pick.itemId)); } break;
     case 'pickOpt': {
       if (!UI.pick) break;
       const it = itemById(UI.pick.itemId);
@@ -772,7 +772,7 @@ document.addEventListener('click', e => {
         if (i >= 0) cur.splice(i, 1); else cur.push(cid);
         UI.pick.sel[grp.id] = cur;
       } else UI.pick.sel[grp.id] = cid;
-      render();
+      optsModal(it);
       break;
     }
     case 'pickConfirm': {
