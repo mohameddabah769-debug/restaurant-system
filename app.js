@@ -374,8 +374,8 @@ function pagePos() {
           <div class="card-head"><div class="card-title">السلة (${p.cart.reduce((s, l) => s + l.qty, 0)})</div></div>
           <div class="card-pad">
             ${p.cart.length ? p.cart.map(l => `<div class="cart-line">
-              <div class="nm">${esc(l.name)}<div class="row-sub">${EGP(l.price)}</div></div>
-              <div class="qty"><button data-act="posDec" data-id="${l.id}">−</button><span>${l.qty}</span><button data-act="posInc" data-id="${l.id}">+</button></div>
+              <div class="nm">${esc(l.name)}${l.opts && l.opts.length ? `<div class="row-sub opts">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}<div class="row-sub">${EGP(l.price)}</div></div>
+              <div class="qty"><button data-act="posDec" data-key="${esc(l.key || l.id)}">−</button><span>${l.qty}</span><button data-act="posInc" data-key="${esc(l.key || l.id)}">+</button></div>
               <div class="row-price">${EGP(l.price * l.qty)}</div>
             </div>`).join('') : '<div class="empty">اختار أصناف من الشمال</div>'}
             <div style="margin-top:12px">
@@ -635,6 +635,10 @@ function itemForm(id) {
     <div class="field"><label>القسم</label><select id="itCat">${DB.cats.map(c => `<option value="${c.id}" ${it.cat === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select></div>
     <div class="field"><label>السعر (ج.م)</label><input id="itPrice" type="number" value="${it.price}"></div>
     <div class="field"><label>وصف (اختياري)</label><input id="itDesc" value="${esc(it.desc || '')}"></div>
+    <div class="field"><label>خيارات الصنف (اختياري)</label>
+      <textarea id="itOpts" rows="4" placeholder="الصوص|single|1|تشيز:0,باربكيو:0,رانش:0">${esc((it.opts || []).map(g => `${g.name}|${g.type}|${g.required ? 1 : 0}|${(g.choices || []).map(c => c.name + ':' + c.price).join(',')}`).join('\n'))}</textarea>
+      <div class="row-sub">كل سطر مجموعة: الاسم | single أو multi | 1 لو إجباري | الاختيارات بالأسعار (اسم:سعر,اسم:سعر)</div>
+    </div>
     <div class="modal-actions">
       <button class="btn primary" style="flex:1" data-act="itemSave" data-id="${id || ''}">حفظ</button>
       ${id ? `<button class="btn" style="color:#c0392b" data-act="itemDel" data-id="${id}">حذف</button>` : ''}
@@ -741,15 +745,46 @@ document.addEventListener('click', e => {
     case 'itemSave': {
       const name = $('#itName').value.trim(), cat = $('#itCat').value, price = Number($('#itPrice').value), desc = $('#itDesc').value.trim();
       if (!name || !price) { toast('اكتب الاسم والسعر'); return; }
-      if (id) { const it = DB.items.find(x => x.id === id); Object.assign(it, { name, cat, price, desc }); }
-      else DB.items.push({ id: 'it' + Date.now(), name, cat, price, desc, available: true });
+      const opts = parseOpts(($('#itOpts') || {}).value || '');
+      if (id) { const it = DB.items.find(x => x.id === id); Object.assign(it, { name, cat, price, desc, opts }); }
+      else DB.items.push({ id: 'it' + Date.now(), name, cat, price, desc, opts, available: true });
       saveState(); closeModal(); toast('تم الحفظ'); break;
     }
     case 'itemDel': DB.items = DB.items.filter(x => x.id !== id); saveState(); closeModal(); toast('تم الحذف'); break;
     case 'posAdd': {
       const it = itemById(id);
-      if (it && it.sizes) { sizeModal(it); break; }
-      if (it) addPosLine(it, null);
+      if (!it) break;
+      if (optsOf(it).length) { UI.pick = { itemId: it.id, size: it.sizes ? 0 : null, sel: {} }; optsModal(it); break; }
+      if (it.sizes) { sizeModal(it); break; }
+      addPosLine(it, null);
+      break;
+    }
+    case 'pickSize': if (UI.pick) { UI.pick.size = Number(id); render(); } break;
+    case 'pickOpt': {
+      if (!UI.pick) break;
+      const it = itemById(UI.pick.itemId);
+      const grp = optsOf(it).find(x => x.id === el.dataset.g);
+      if (!grp) break;
+      const cid = el.dataset.c;
+      if (grp.type === 'multi') {
+        const cur = Array.isArray(UI.pick.sel[grp.id]) ? UI.pick.sel[grp.id].slice() : [];
+        const i = cur.indexOf(cid);
+        if (i >= 0) cur.splice(i, 1); else cur.push(cid);
+        UI.pick.sel[grp.id] = cur;
+      } else UI.pick.sel[grp.id] = cid;
+      render();
+      break;
+    }
+    case 'pickConfirm': {
+      if (!UI.pick) break;
+      const it = itemById(UI.pick.itemId);
+      const missing = optsOf(it).filter(g => g.required && (UI.pick.sel[g.id] == null || (Array.isArray(UI.pick.sel[g.id]) && !UI.pick.sel[g.id].length)));
+      if (missing.length) { toast('لازم تختار ' + missing[0].name); break; }
+      const chosen = pickChosen(it, UI.pick);
+      const size = it.sizes ? it.sizes[UI.pick.size || 0] : null;
+      UI.pick = null;
+      closeModal();
+      addPosLine(it, size, chosen);
       break;
     }
     case 'posSize': {
@@ -759,8 +794,8 @@ document.addEventListener('click', e => {
       addPosLine(it, size);
       break;
     }
-    case 'posInc': { const l = UI.pos.cart.find(x => x.id === id); l.qty++; render(); break; }
-    case 'posDec': { const l = UI.pos.cart.find(x => x.id === id); l.qty--; if (l.qty <= 0) UI.pos.cart = UI.pos.cart.filter(x => x.id !== id); render(); break; }
+    case 'posInc': { const k = el.dataset.key || id; const l = UI.pos.cart.find(x => (x.key || x.id) === k); if (l) l.qty++; render(); break; }
+    case 'posDec': { const k = el.dataset.key || id; const l = UI.pos.cart.find(x => (x.key || x.id) === k); if (l) { l.qty--; if (l.qty <= 0) UI.pos.cart = UI.pos.cart.filter(x => (x.key || x.id) !== k); } render(); break; }
     case 'posClear': UI.pos.cart = []; render(); break;
     case 'posType': UI.pos.type = id; render(); break;
     case 'posScroll': { const c = document.querySelector('.pos-cart'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
@@ -884,12 +919,73 @@ document.addEventListener('keydown', e => {
 
 function sizeWord(l) { return l === 'S' ? 'سنجل' : l === 'D' ? 'دبل' : l; }
 
-function addPosLine(it, size) {
-  const lineId = it.id + (size ? ':' + size.label : '');
-  const line = UI.pos.cart.find(l => l.id === lineId);
+function parseOpts(txt) {
+  return String(txt || '').split('\n').map(l => l.trim()).filter(Boolean).map((line, gi) => {
+    const parts = line.split('|');
+    const name = (parts[0] || '').trim();
+    const type = (parts[1] || 'single').trim() === 'multi' ? 'multi' : 'single';
+    const required = String(parts[2] || '').trim() === '1';
+    const choices = (parts[3] || '').split(',').map(c => c.trim()).filter(Boolean).map((c, ci) => {
+      const bits = c.split(':');
+      return { id: 'c' + gi + ci, name: (bits[0] || '').trim(), price: Number(bits[1]) || 0 };
+    });
+    return { id: 'g' + gi, name, type, required, choices };
+  }).filter(g => g.name && g.choices.length);
+}
+
+function optsOf(it) {
+  return Array.isArray(it && it.opts) ? it.opts.filter(g => g && g.choices && g.choices.length) : [];
+}
+
+function addPosLine(it, size, chosen) {
+  const key = it.id + (size ? ':' + size.label : '') + (chosen && chosen.length ? '|' + chosen.map(c => c.g + '.' + c.c).join(',') : '');
+  const extra = (chosen || []).reduce((s, c) => s + (Number(c.price) || 0), 0);
+  const line = UI.pos.cart.find(l => (l.key || l.id) === key);
   if (line) line.qty++;
-  else UI.pos.cart.push({ id: lineId, name: it.name + (size ? ' (' + sizeWord(size.label) + ')' : ''), price: size ? size.price : it.price, qty: 1 });
+  else UI.pos.cart.push({
+    key: key,
+    id: it.id,
+    name: it.name + (size ? ' (' + sizeWord(size.label) + ')' : ''),
+    price: (size ? size.price : it.price) + extra,
+    qty: 1,
+    opts: (chosen || []).map(c => ({ g: c.g, gname: c.gname, c: c.c, cname: c.cname, price: Number(c.price) || 0 }))
+  });
   render();
+}
+
+function pickChosen(it, pick) {
+  const out = [];
+  optsOf(it).forEach(g => {
+    const v = pick.sel[g.id];
+    if (v == null) return;
+    const ids = Array.isArray(v) ? v : [v];
+    ids.forEach(cid => {
+      const ch = g.choices.find(c => c.id === cid);
+      if (ch) out.push({ g: g.id, gname: g.name, c: ch.id, cname: ch.name, price: Number(ch.price) || 0 });
+    });
+  });
+  return out;
+}
+
+function optsModal(it) {
+  const groups = optsOf(it);
+  const pick = UI.pick && UI.pick.itemId === it.id ? UI.pick : (UI.pick = { itemId: it.id, size: it.sizes ? 0 : null, sel: {} });
+  groups.forEach(g => { if (g.type === 'single' && g.required && pick.sel[g.id] == null) pick.sel[g.id] = g.choices[0].id; });
+  const chosen = pickChosen(it, pick);
+  const base = it.sizes ? it.sizes[pick.size || 0].price : it.price;
+  const total = base + chosen.reduce((s, c) => s + c.price, 0);
+  openModal(`<h3>${esc(it.name)}</h3>
+    ${it.sizes ? `<div class="field"><label>الحجم</label><div class="seg">${it.sizes.map((s, i) => `<button class="${(pick.size || 0) === i ? 'active' : ''}" data-act="pickSize" data-id="${i}">${esc(sizeWord(s.label))} · ${EGP(s.price)}</button>`).join('')}</div></div>` : ''}
+    ${groups.map(g => `<div class="field"><label>${esc(g.name)}${g.required ? ' *' : ''}${g.type === 'multi' ? ' — تقدر تختار أكتر من واحدة' : ''}</label>
+      <div class="seg wrap">${g.choices.map(c => {
+        const cur = pick.sel[g.id];
+        const on = g.type === 'multi' ? (Array.isArray(cur) && cur.indexOf(c.id) >= 0) : cur === c.id;
+        return `<button class="${on ? 'active' : ''}" data-act="pickOpt" data-g="${g.id}" data-c="${c.id}">${esc(c.name)}${Number(c.price) ? ' +' + c.price : ''}</button>`;
+      }).join('')}</div></div>`).join('')}
+    <div class="modal-actions">
+      <button class="btn primary" style="flex:1" data-act="pickConfirm">أضف للسلة — ${EGP(total)}</button>
+      <button class="btn ghost" data-act="closeModal">إلغاء</button>
+    </div>`, 'wide');
 }
 
 function sizeModal(it) {
@@ -926,7 +1022,7 @@ function savePos(withPrint) {
     staffId: shift.staffId || null, shiftId: shift.id, branchId: DB.branchId,
     customer: { name: p.name || 'عميل', phone: p.phone, address: p.type === 'delivery' ? p.address : '' },
     discount: p.discount, discountType: p.discountType,
-    lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty }))
+    lines: p.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] }))
   });
   bridgePush(order);
   UI.pos = { cart: [], type: p.type, payment: p.payment, name: '', phone: '', address: '', table: null, discount: 0, discountType: 'amount' };
@@ -963,7 +1059,7 @@ function printOrder(order) {
       ${order.paid ? `<div style="font-size:11px">مدفوع${order.paidBy ? ' — ' + esc(order.paidBy) : ''}${order.paidAt ? ' — ' + new Date(order.paidAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}
       ${order.splitOf ? `<div style="font-size:11px">جزء من فاتورة #${orig.code || ''}</div>` : ''}
       <hr>
-      <table>${(order.lines || []).map(l => `<tr><td>${esc(l.name)}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
+      <table>${(order.lines || []).map(l => `<tr><td>${esc(l.name)}${l.opts && l.opts.length ? '<div style="font-size:9px">' + l.opts.map(o => esc(o.cname)).join(' · ') + '</div>' : ''}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
       <hr>
       <table>
         <tr><td style="font-weight:bold">الإجمالي</td><td style="text-align:left;font-weight:bold">${order.total} ج.م</td></tr>
@@ -986,7 +1082,7 @@ function printOrder(order) {
     <div style="font-size:11px">العميل: ${esc(order.customer.name || '')} ${esc(order.customer.phone || '')}</div>
     ${order.customer.address ? `<div style="font-size:11px">${esc(order.customer.address)}</div>` : ''}
     <hr>
-    <table>${order.lines.map(l => `<tr><td>${l.qty} × ${esc(l.name)}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
+    <table>${order.lines.map(l => `<tr><td>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? '<div style="font-size:9px">' + l.opts.map(o => esc(o.cname)).join(' · ') + '</div>' : ''}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
     <hr>
     <table>
       <tr><td>الإجمالي الفرعي</td><td style="text-align:left">${order.subtotal}</td></tr>
