@@ -320,6 +320,23 @@ function pageBot() {
     </div>`;
 }
 
+
+/* ===== تكلفة وربحية الصنف ===== */
+function itemCost(it) {
+  const rec = ((DB.recipes || {})[it && it.id] || []);
+  return rec.reduce((s, r) => {
+    const st = (DB.stock || []).find(x => x && x.id === r.stockId);
+    return s + (Number(r.qty) || 0) * (Number(st && st.cost) || 0);
+  }, 0);
+}
+function itemProfitRows() {
+  return (DB.items || []).filter(i => !i.sizes).map(i => {
+    const cost = itemCost(i), price = Number(i.price) || 0;
+    const margin = price ? Math.round(((price - cost) / price) * 100) : 0;
+    return { id: i.id, name: i.name, price, cost: Math.round(cost * 10) / 10, profit: Math.round((price - cost) * 10) / 10, margin };
+  }).filter(r => r.cost > 0).sort((a, b) => b.profit - a.profit);
+}
+
 function pageMenu() {
   const cats = [{ id: 'all', name: 'كل الأقسام' }].concat(DB.cats);
   const items = DB.items.filter(i => UI.menuCat === 'all' || i.cat === UI.menuCat);
@@ -335,6 +352,7 @@ function pageMenu() {
           <div class="row-main">
             <div class="row-name">${esc(i.name)} ${i.available ? '' : '<span class="badge cancelled">خلص</span>'}</div>
             <div class="row-sub">${esc(catName(i.cat))}${i.desc ? ' · ' + esc(i.desc) : ''}</div>
+            ${itemCost(i) ? `<div class="row-sub">التكلفة ~${EGP(Math.round(itemCost(i) * 10) / 10)} ج.م · الربح ${EGP(Math.round((Number(i.price) - itemCost(i)) * 10) / 10)} ج.م${Number(i.price) ? ' (' + Math.round(((Number(i.price) - itemCost(i)) / Number(i.price)) * 100) + '%)' : ''}</div>` : ''}
           </div>
           <div class="row-price">${i.sizes ? i.sizes.map(x => x.label + ' ' + x.price).join(' · ') : EGP(i.price)}</div>
           <button class="switch ${i.available ? 'on' : ''}" data-act="toggle" data-id="${i.id}" title="متاح / خلص"></button>
@@ -481,6 +499,10 @@ function pageReports() {
           ${tops.length ? tops.map(t => `<div class="mini-row"><div class="nm">${esc(t.name)}</div><div class="track"><div class="fill" style="width:${Math.round(t.total / maxTop * 100)}%"></div></div><div class="v">${EGP(t.total)}</div></div>`).join('') : '<div class="empty">مفيش مبيعات في الفترة دي</div>'}
         </div>
       </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">ربحية الأصناف (سعر − تكلفة المكونات)</div></div>
+      ${(() => { const rows = itemProfitRows().slice(0, 8); return rows.length ? rows.map(r => `<div class="row"><div class="row-main"><div class="row-name">${esc(r.name)}</div><div class="row-sub">سعر ${EGP(r.price)} · تكلفة ${EGP(r.cost)} · هامش ${r.margin}%</div></div><div class="row-price" style="color:${r.profit > 0 ? '#1c7a4d' : '#c0392b'}">${EGP(r.profit)}</div></div>`).join('') : '<div class="empty">حدد وصفة للصنف الأول عشان نحسب تكلفته</div>'; })()}
     </div>
     <div class="grid-2" style="margin-top:12px">
       <div class="card">
