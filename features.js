@@ -41,7 +41,6 @@ function pageBarista() {
 
 
 /* ---------- شاشة المطبخ (محطات) ---------- */
-function itemById(id) { return (DB.items || []).find(x => x.id === id); }
 function stationOf(item) {
   const c = (DB.cats || []).find(x => x.id === (item && item.cat));
   return (c && c.station) || 'kitchen';
