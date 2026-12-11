@@ -751,6 +751,7 @@ function pageStaff() {
       </div>`).join('')}
     </div>
     <div class="card" style="margin-top:12px">
+      ${(DB.outbox || []).length ? `<div class="row"><div class="row-main"><div class="row-name">أوردرات مستنية تبعت للجسر</div><div class="row-sub">اتسجلت أوفلاين وهتتبعت أول ما النت يرجع</div></div><div class="row-price">${DB.outbox.length}</div></div>` : ''}
       <div class="card-head"><div class="card-title">المصروفات النثرية</div></div>
       ${(DB.expenses || []).slice(-6).reverse().map(e => `<div class="row"><div class="row-main"><div class="row-name">${esc(e.note || 'مصروف')}</div><div class="row-sub">${new Date(e.at).toLocaleString('ar-EG')}${e.shiftId ? ' · شيفت' : ''}</div></div><div class="row-price">${EGP(e.amount)}</div></div>`).join('') || '<div class="empty">مفيش مصروفات مسجلة</div>'}
     </div>
@@ -1248,6 +1249,9 @@ document.addEventListener('click', e => {
   }
 });
 
+window.addEventListener('online', () => { flushOutbox(); toast('رجع النت — بيتبعت اللي متأخر'); });
+setTimeout(() => { try { flushOutbox(); } catch (e) {} }, 2500);
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target && e.target.id === 'chatText') {
     e.preventDefault();
@@ -1573,16 +1577,45 @@ function bridgeMerge(list) {
 }
 
 /* دفع أوردر جديد للجسر — لو الجسر مش متاح النظام بيكمل محلي زي ما هو */
+/* ===== طابور محلي للجسر (شغل أوفلاين) ===== */
+function queueBridge(order) {
+  if (!order) return;
+  DB.outbox = DB.outbox || [];
+  if (DB.outbox.some(x => x.order && x.order.id === order.id)) return;
+  DB.outbox.push({ at: new Date().toISOString(), order: JSON.parse(JSON.stringify(order)) });
+  if (DB.outbox.length > 200) DB.outbox = DB.outbox.slice(-200);
+  try { saveState(); } catch (e) {}
+}
+function flushOutbox() {
+  const key = bridgeToken();
+  if (!key || !navigator.onLine) return;
+  const list = (DB.outbox || []).slice();
+  if (!list.length) return;
+  let left = [];
+  list.forEach(item => {
+    fetch(bridgeBase() + '/api/orders', {
+      method: 'POST', cache: 'no-store',
+      headers: { 'content-type': 'application/json', 'x-bridge-token': key },
+      body: JSON.stringify(item.order)
+    }).then(r => { if (!r.ok) left.push(item); }).catch(() => { left.push(item); });
+  });
+  setTimeout(() => {
+    DB.outbox = (DB.outbox || []).filter(x => left.some(l => l.order && x.order && l.order.id === x.order.id));
+    try { saveState(); } catch (e) {}
+  }, 3000);
+}
+
 function bridgePush(order) {
   const key = bridgeToken();
   if (!key || !order) return;
+  if (!navigator.onLine) { queueBridge(order); return; }
   try {
     fetch(bridgeBase() + '/api/orders', {
       method: 'POST', cache: 'no-store',
       headers: { 'content-type': 'application/json', 'x-bridge-token': key },
       body: JSON.stringify(order)
-    }).catch(function () {});
-  } catch (e) {}
+    }).then(r => { if (!r.ok) queueBridge(order); }).catch(function () { queueBridge(order); });
+  } catch (e) { queueBridge(order); }
 }
 
 /* تعديل أوردر موجود (حالة، ترابيزة، تقسيم، دمج) على الجسر */
