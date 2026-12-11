@@ -119,7 +119,7 @@
 
 <div id="cRoot"></div>
 
-<script src="store.js?v=14"></script>
+<script src="store.js?v=40"></script>
 <script>
 (function () {
   const S = DB.settings;
@@ -260,7 +260,7 @@
     const it = DB.items.find(x => x.id === id);
     if (!it) return;
     if (it.sizes || optsOf(it).length) { openOpts(it); return; }
-    state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), name: it.name, price: it.price, qty: 1, opts: [] });
+    state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), itemId: it.id, name: it.name, price: it.price, qty: 1, opts: [] });
     renderBar(); renderSheet();
   }
 
@@ -291,7 +291,7 @@
       const picked = chosenList(it);
       const total = base + picked.reduce((s, c) => s + c.price, 0);
       const nm = it.name + (sizes.length && state.sizeSel != null ? ' (' + sizeWord(sizes[state.sizeSel].label) + ')' : '');
-      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), name: nm, price: total, qty: 1, opts: picked.map(c => ({ gname: c.gname, cname: c.cname, price: c.price })) });
+      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), itemId: it.id, name: nm, price: total, qty: 1, opts: picked.map(c => ({ gname: c.gname, cname: c.cname, price: c.price })) });
       state.optFor = null; state.sheet = false; state.chosen = {};
       renderBar(); renderSheet();
     }
@@ -346,7 +346,9 @@
       if (raw) {
         const st = JSON.parse(raw);
         st.orders = st.orders || [];
-        st.orders.unshift({ id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: state.pay, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] })) });
+        const ord = { id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: state.pay, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ id: l.itemId || null, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] })) };
+        st.orders.unshift(ord);
+        if (typeof deductForOrder === 'function') deductForOrder(st, ord);
         localStorage.setItem(KEY, JSON.stringify(st));
       }
     } catch (e) {}
