@@ -563,7 +563,7 @@ function pageStaff() {
         const st = DB.staff.find(x => x.id === s.staffId) || { name: 'موظف' };
         const cash = DB.orders.filter(o => new Date(o.createdAt) >= new Date(s.openedAt) && o.payment === 'cash' && o.status !== 'cancelled').reduce((a, o) => a + o.total, 0);
         const n = DB.orders.filter(o => new Date(o.createdAt) >= new Date(s.openedAt) && o.status !== 'cancelled').length;
-        return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name)}</div><div class="row-sub">فتح ${timeOf(s.openedAt)} · نقدية افتتاحية ${EGP(s.cashStart)} · ${n} أوردر</div></div><div class="row-price">${EGP(s.cashStart + cash)}</div><button class="btn sm" data-act="shiftClose" data-id="${s.id}">إغلاق</button></div>`;
+        return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name)}</div><div class="row-sub">فتح ${timeOf(s.openedAt)} · نقدية افتتاحية ${EGP(s.cashStart)} · ${n} أوردر</div></div><div class="row-price">${EGP(s.cashStart + cash)}</div><button class="btn sm" data-act="printShift" data-id="${s.id}">طباعة</button><button class="btn sm" data-act="shiftClose" data-id="${s.id}">إغلاق</button></div>`;
       }).join('') : '<div class="empty">مفيش شيفت مفتوح — اضغط «بدء شيفت»</div>'}
     </div>
     <div class="card">
@@ -582,7 +582,7 @@ function pageStaff() {
       ${DB.shifts.filter(s => s.closedAt).slice(-4).reverse().map(s => {
         const st = DB.staff.find(x => x.id === s.staffId) || { name: 'موظف' };
         const diff = (s.cashEnd || 0) - (s.cashStart + (s.cashSales || 0));
-        return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name)}</div><div class="row-sub">${dateOf(s.openedAt)} · ${timeOf(s.openedAt)} → ${timeOf(s.closedAt)}</div></div><div class="row-price" style="color:${diff < 0 ? '#c0392b' : '#1c7a4d'}">${diff === 0 ? 'مطابق' : (diff > 0 ? '+' : '') + EGP(diff)}</div></div>`;
+        return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name)}</div><div class="row-sub">${dateOf(s.openedAt)} · ${timeOf(s.openedAt)} → ${timeOf(s.closedAt)}</div></div><div class="row-price" style="color:${diff < 0 ? '#c0392b' : '#1c7a4d'}">${diff === 0 ? 'مطابق' : (diff > 0 ? '+' : '') + EGP(diff)}</div><button class="btn sm" data-act="printShift" data-id="${s.id}">طباعة</button></div>`;
       }).join('') || '<div class="empty">لسه مفيش شيفتات مقفولة</div>'}
     </div>`;
 }
@@ -848,7 +848,9 @@ document.addEventListener('click', e => {
       sh.closedAt = new Date().toISOString();
       sh.cashEnd = Number($('#shEnd').value) || 0;
       sh.cashSales = Number(v) || 0;
-      saveState(); closeModal(); toast('تم إغلاق الشيفت'); break;
+      saveState(); closeModal(); toast('تم إغلاق الشيفت');
+      printShift(sh.id);
+      break;
     }
     case 'posPay': UI.pos.payment = id; render(); break;
     case 'posDiscType': {
@@ -861,6 +863,7 @@ document.addEventListener('click', e => {
     case 'posSave': savePos(false); break;
     case 'posSavePrint': savePos(true); break;
     case 'print': printOrder(DB.orders.find(o => o.id === id)); break;
+    case 'printShift': printShift(id); break;
     case 'stockAdj': { const s = DB.stock.find(x => x.id === id); s.qty = Math.max(0, s.qty + Number(v)); saveState(); render(); break; }
     case 'stockCost': {
       const st = DB.stock.find(x => x.id === id);
@@ -1040,6 +1043,59 @@ function savePos(withPrint) {
   toast('تم حفظ الأوردر #' + order.code);
   render();
   if (withPrint) printOrder(order);
+}
+
+
+/* ===== تقرير الشيفت المطبوع ===== */
+function shiftOrders(sh) {
+  const from = new Date(sh.openedAt).getTime();
+  const to = sh.closedAt ? new Date(sh.closedAt).getTime() : Date.now();
+  return (DB.orders || []).filter(o => {
+    const x = new Date(o.createdAt).getTime();
+    return x >= from && x <= to && o.status !== 'cancelled';
+  });
+}
+function printShift(id) {
+  const sh = (DB.shifts || []).find(x => x.id === id);
+  if (!sh) return;
+  const st = (DB.staff || []).find(x => x.id === sh.staffId) || { name: 'موظف' };
+  const list = shiftOrders(sh);
+  const pay = t => list.filter(o => o.payment === t);
+  const sum = t => pay(t).reduce((a, o) => a + Number(o.total || 0), 0);
+  const total = list.reduce((a, o) => a + Number(o.total || 0), 0);
+  const disc = list.reduce((a, o) => a + Number(o.discount || 0), 0);
+  const cash = sum('cash');
+  const expected = Number(sh.cashStart || 0) + cash;
+  const closed = !!sh.closedAt;
+  const actual = closed ? Number(sh.cashEnd || 0) : null;
+  const diff = closed ? actual - expected : null;
+  $('#receipt').innerHTML = `
+    <div class="r-center" style="font-size:15px;font-weight:bold">${esc(DB.settings.name)}</div>
+    <div class="r-center" style="font-size:11px">تقرير شيفت${closed ? '' : ' (مبدئي)'}</div>
+    <hr>
+    <div style="font-size:12px">الكاشير: ${esc(st.name)}</div>
+    <div style="font-size:11px">${esc(branchName(sh.branchId))}</div>
+    <div style="font-size:11px">من ${new Date(sh.openedAt).toLocaleString('ar-EG')}${closed ? ' إلى ' + new Date(sh.closedAt).toLocaleString('ar-EG') : ''}</div>
+    <hr>
+    <table>
+      <tr><td>عدد الأوردرات</td><td style="text-align:left">${list.length}</td></tr>
+      <tr><td>كاش</td><td style="text-align:left">${EGP(cash)} · ${pay('cash').length}</td></tr>
+      <tr><td>فيزا</td><td style="text-align:left">${EGP(sum('visa'))} · ${pay('visa').length}</td></tr>
+      <tr><td>انستاباي</td><td style="text-align:left">${EGP(sum('instapay'))} · ${pay('instapay').length}</td></tr>
+      <tr><td>أونلاين</td><td style="text-align:left">${EGP(sum('online'))} · ${pay('online').length}</td></tr>
+      <tr><td style="font-weight:bold">إجمالي المبيعات</td><td style="text-align:left;font-weight:bold">${EGP(total)}</td></tr>
+      ${disc ? `<tr><td>خصومات</td><td style="text-align:left">${EGP(disc)}</td></tr>` : ''}
+    </table>
+    <hr>
+    <table>
+      <tr><td>نقدية افتتاحية</td><td style="text-align:left">${EGP(sh.cashStart || 0)}</td></tr>
+      <tr><td>المتوقع في الدرج</td><td style="text-align:left">${EGP(expected)}</td></tr>
+      ${closed ? `<tr><td>النقدية الفعلية</td><td style="text-align:left">${EGP(actual)}</td></tr>
+      <tr><td style="font-weight:bold">الفرق</td><td style="text-align:left;font-weight:bold">${diff === 0 ? 'مطابق' : (diff > 0 ? '+' : '') + EGP(diff)}</td></tr>` : ''}
+    </table>
+    <hr>
+    <div class="r-center" style="font-size:10px">توقيع الكاشير: ______________</div>` + sanadBlock();
+  window.print();
 }
 
 function printQr() {
