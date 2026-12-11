@@ -39,6 +39,7 @@ const PAGES = [
   { id: 'reports', label: 'التقارير', icon: 'chart' },
   { id: 'stock', label: 'المخزون', icon: 'box' },
   { id: 'staff', label: 'فريق العمل', icon: 'users' },
+  { id: 'kitchen', label: 'شاشة المطبخ', icon: 'bell' },
   { id: 'barista', label: 'شاشة البارستا', icon: 'bell' },
   { id: 'reservations', label: 'الحجوزات', icon: 'calendar' },
   { id: 'waste', label: 'الهالك', icon: 'trash' },
@@ -74,7 +75,7 @@ function toast(msg) {
 const ROLE_PAGES = {
   'مدير': null,
   'كاشير': ['home', 'orders', 'pos', 'tables', 'qr', 'reservations'],
-  'شيف مطبخ': ['barista', 'orders'],
+  'شيف مطبخ': ['kitchen', 'barista', 'orders'],
   'ويتر': ['orders', 'tables', 'reservations', 'barista'],
   'دليفري': ['orders']
 };
@@ -145,7 +146,7 @@ function render() {
     return;
   }
   renderShell();
-  const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
+  const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, kitchen: pageKitchen, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
   $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot">© سند ديجيتال لتطوير البرمجيات — 2026</div>';
   if (UI.page === 'bot') {
     const body = $('#chatBody');
@@ -600,7 +601,13 @@ function pageSettings() {
       <div class="field"><label>الفرع التاني — العنوان</label><input id="setAddress" value="${esc(s.address)}"></div>
       <div class="field"><label>الفرع التاني — التليفون</label><input id="setPhone" value="${esc(s.phone)}"></div>
       <div class="field"><label>رسوم التوصيل (ج.م)</label><input id="setFee" type="number" value="${s.fee}"></div>
-      <div class="field"><label>الضريبة (%)</label><input id="setTax" type="number" value="${s.taxRate || 0}"></div>
+      <div class="field"><label>المحطة المسؤولة عن كل قسم</label>
+      <div class="stack">
+        ${(DB.cats || []).map(c => `<div class="row"><div class="row-main"><div class="row-name">${esc(c.name)}</div></div>
+          <select class="stCat" data-id="${c.id}">${((DB.settings.stations) || []).map(s => `<option value="${s.id}" ${((c.station || 'kitchen') === s.id) ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>`).join('')}
+      </div>
+    </div>
+    <div class="field"><label>الضريبة (%)</label><input id="setTax" type="number" value="${s.taxRate || 0}"></div>
       <div class="field"><label>الخدمة (%)</label><input id="setService" type="number" value="${s.serviceRate || 0}"></div>
       <div class="field"><label>الحد الأدنى للأوردر (ج.م)</label><input id="setMin" type="number" value="${s.minOrder}"></div>
       <div class="field"><label>مواعيد العمل</label><input id="setHours" value="${esc(s.hours)}"></div>
@@ -901,6 +908,10 @@ document.addEventListener('click', e => {
       const apiEl = $('#setApiBase'); if (apiEl) s.apiBase = apiEl.value.trim().replace(/\/+$/, '');
       const keyEl = $('#setBridgeKey'); if (keyEl) s.bridgeKey = keyEl.value.trim();
       const pairEl = $('#setPairUrl'); if (pairEl) s.pairUrl = pairEl.value.trim();
+      document.querySelectorAll('.stCat').forEach(sel => {
+        const c = (DB.cats || []).find(x => x.id === sel.dataset.id);
+        if (c) c.station = sel.value || 'kitchen';
+      });
       saveState(); toast('تم حفظ الإعدادات'); render(); break;
     }
     case 'reset': resetState(); toast('تم تصفير البيانات'); go('home'); break;
