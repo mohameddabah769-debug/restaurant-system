@@ -141,13 +141,13 @@ function render() {
     $('#brandMark').innerHTML = '<img src="logo.webp" alt="">';
     $('#sidebar').innerHTML = '';
     $('#tabbar').innerHTML = '';
-    $('#view').innerHTML = pageLogin() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div class="sf-ltr">Eng. Mohamed M. Dabah</div><div class="sf-ltr">رقم تليفون: +201501084747</div></div>';
+    $('#view').innerHTML = pageLogin() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div><bdi dir="ltr">Eng. Mohamed M. Dabah</bdi></div><div>رقم تليفون: <bdi dir="ltr">+201501084747</bdi></div></div>';
     $('#modal-root').innerHTML = '';
     return;
   }
   renderShell();
   const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, kitchen: pageKitchen, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
-  $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div class="sf-ltr">Eng. Mohamed M. Dabah</div><div class="sf-ltr">رقم تليفون: +201501084747</div></div>';
+  $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div><bdi dir="ltr">Eng. Mohamed M. Dabah</bdi></div><div>رقم تليفون: <bdi dir="ltr">+201501084747</bdi></div></div>';
   if (UI.page === 'bot') {
     const body = $('#chatBody');
     if (body) body.scrollTop = body.scrollHeight;
@@ -1056,6 +1056,16 @@ function printQr() {
   setTimeout(() => { el.classList.remove('qr-print'); el.innerHTML = ''; }, 800);
 }
 
+
+/* ===== بصمة سند على المستندات المطبوعة ===== */
+function sanadBlock() {
+  return '<hr><div class="r-center sanad-doc" style="font-size:9px;line-height:1.6;margin-top:6px">'
+    + '<div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div>'
+    + '<div><bdi dir="ltr">Eng. Mohamed M. Dabah</bdi></div>'
+    + '<div>رقم تليفون: <bdi dir="ltr">+201501084747</bdi></div>'
+    + '</div>';
+}
+
 function printOrder(order) {
   if (!order) return;
   const s = DB.settings;
@@ -1078,7 +1088,7 @@ function printOrder(order) {
       </table>
       <hr>
       <div class="r-center" style="font-size:11px">شكراً لطلبك</div>
-      <div class="r-center" style="font-size:9px">${esc(s.brand)}</div>`;
+      <div class="r-center" style="font-size:9px">${esc(s.brand)}</div>` + sanadBlock();
     window.print();
     return;
   }
@@ -1106,7 +1116,7 @@ function printOrder(order) {
     </table>
     <hr>
     <div class="r-center" style="font-size:11px">شكراً لطلبك</div>
-    <div class="r-center" style="font-size:9px">${esc(s.brand)}</div>`;
+    <div class="r-center" style="font-size:9px">${esc(s.brand)}</div>` + sanadBlock();
   window.print();
 }
 
