@@ -181,6 +181,7 @@ function seedOrders(items) {
       t.setTime(now.getTime() - mins * 60000);
     } else {
       t.setHours(hh, mm, 0, 0);
+      if (t.getTime() > now.getTime()) t.setTime(now.getTime() - (idx + 1) * 7 * 60000);
     }
     const lines = tpl[idx % tpl.length]
       .map(([n, q]) => ({ item: pick(n), qty: q }))
@@ -262,6 +263,11 @@ function loadState() {
     if (!Array.isArray(s.settings.stations) || !s.settings.stations.length) s.settings.stations = [{ id: 'kitchen', name: 'المطبخ' }, { id: 'fryer', name: 'الفراير' }, { id: 'bar', name: 'البار' }];
     (s.cats || []).forEach(c => { if (c && !c.station) c.station = c.id === 'chicken' ? 'fryer' : 'kitchen'; });
     (s.items || []).forEach(it => { if (it && !Array.isArray(it.opts)) it.opts = defaultOptsFor(it.cat); });
+    (s.orders || []).forEach(o => {
+      if (!o || !o.createdAt) return;
+      const tt = new Date(o.createdAt).getTime();
+      if (tt > Date.now()) o.createdAt = new Date(tt - 24 * 3600 * 1000).toISOString();
+    });
     const DEMO_NAMES = ['أحمد سيد', 'محمود عبد الله', 'هدى فتحي', 'كريم مصطفى', 'سارة إبراهيم', 'عمر حسن', 'نهى سمير', 'ياسر علي'];
     const DEMO_STREETS = ['شارع الجمهورية - عمارة ٤', 'الحي الأول - بجوار المسجد', 'شارع النيل - برج الأمل', 'شارع المحطة - أمام الصيدلية', 'الحي الثاني - شقة ٧'];
     (s.orders || []).forEach(o => {
