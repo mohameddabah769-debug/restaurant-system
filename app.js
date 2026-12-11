@@ -141,13 +141,13 @@ function render() {
     $('#brandMark').innerHTML = '<img src="logo.webp" alt="">';
     $('#sidebar').innerHTML = '';
     $('#tabbar').innerHTML = '';
-    $('#view').innerHTML = pageLogin() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div class="sf-ltr">Eng / Mohamed.M.Dabah</div><div class="sf-ltr">رقم تليفون: +201501084747</div></div>';
+    $('#view').innerHTML = pageLogin() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div class="sf-ltr">Eng. Mohamed M. Dabah</div><div class="sf-ltr">رقم تليفون: +201501084747</div></div>';
     $('#modal-root').innerHTML = '';
     return;
   }
   renderShell();
   const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, kitchen: pageKitchen, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
-  $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div class="sf-ltr">Eng / Mohamed.M.Dabah</div><div class="sf-ltr">رقم تليفون: +201501084747</div></div>';
+  $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div class="sf-ltr">Eng. Mohamed M. Dabah</div><div class="sf-ltr">رقم تليفون: +201501084747</div></div>';
   if (UI.page === 'bot') {
     const body = $('#chatBody');
     if (body) body.scrollTop = body.scrollHeight;
