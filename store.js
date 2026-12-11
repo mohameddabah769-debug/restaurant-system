@@ -138,8 +138,8 @@ function seedOrders(items) {
     [['نصف فراخ فحم', 1], ['3 حلقات بصل', 1], ['صوص رانش', 1]],
     [['سكار', 1], ['تشيكن رانش', 1], ['بطاطس سادة', 1]]
   ];
-  const names = ['أحمد سيد', 'محمود عبد الله', 'هدى فتحي', 'كريم مصطفى', 'سارة إبراهيم', 'عمر حسن', 'نهى سمير', 'ياسر علي'];
-  const streets = ['شارع الجمهورية - عمارة ٤', 'الحي الأول - بجوار المسجد', 'شارع النيل - برج الأمل', 'شارع المحطة - أمام الصيدلية', 'الحي الثاني - شقة ٧'];
+  const names = ['عميل تجربة ١', 'عميل تجربة ٢', 'عميل تجربة ٣', 'عميل تجربة ٤', 'عميل تجربة ٥', 'عميل تجربة ٦', 'عميل تجربة ٧', 'عميل تجربة ٨'];
+  const streets = ['شارع تجريبي - عمارة ١', 'حي تجريبي - عمارة ٢', 'شارع تجريبي - برج ٣', 'شارع تجريبي - عمارة ٤', 'حي تجريبي - شقة ٥'];
   const orders = [];
   let code = 1001;
   const now = new Date();
@@ -197,7 +197,7 @@ function seedOrders(items) {
       paid: payment === 'online',
       customer: {
         name: names[idx % names.length],
-        phone: '010' + String(20000000 + idx * 137).slice(0, 8),
+        phone: '010000000' + String(idx % 10),
         address: type === 'delivery' ? streets[idx % streets.length] : ''
       },
       lines, subtotal, fee, total: subtotal + fee
@@ -262,6 +262,14 @@ function loadState() {
     if (!Array.isArray(s.settings.stations) || !s.settings.stations.length) s.settings.stations = [{ id: 'kitchen', name: 'المطبخ' }, { id: 'fryer', name: 'الفراير' }, { id: 'bar', name: 'البار' }];
     (s.cats || []).forEach(c => { if (c && !c.station) c.station = c.id === 'chicken' ? 'fryer' : 'kitchen'; });
     (s.items || []).forEach(it => { if (it && !Array.isArray(it.opts)) it.opts = defaultOptsFor(it.cat); });
+    const DEMO_NAMES = ['أحمد سيد', 'محمود عبد الله', 'هدى فتحي', 'كريم مصطفى', 'سارة إبراهيم', 'عمر حسن', 'نهى سمير', 'ياسر علي'];
+    const DEMO_STREETS = ['شارع الجمهورية - عمارة ٤', 'الحي الأول - بجوار المسجد', 'شارع النيل - برج الأمل', 'شارع المحطة - أمام الصيدلية', 'الحي الثاني - شقة ٧'];
+    (s.orders || []).forEach(o => {
+      if (!o || !o.customer) return;
+      const idx = DEMO_NAMES.indexOf(o.customer.name);
+      if (idx >= 0) { o.customer.name = 'عميل تجربة ' + (idx + 1); o.customer.phone = '010000000' + (idx % 10); }
+      if (DEMO_STREETS.indexOf(o.customer.address) >= 0) o.customer.address = 'شارع تجريبي - عمارة ' + ((DEMO_STREETS.indexOf(o.customer.address) % 5) + 1);
+    });
     s.suppliers = s.suppliers || [];
     s.purchases = s.purchases || [];
     s.waste = s.waste || [];
