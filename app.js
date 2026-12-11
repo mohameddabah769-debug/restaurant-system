@@ -1049,6 +1049,10 @@ document.addEventListener('click', e => {
     }
     case 'posPay': UI.pos.payment = id; render(); break;
     case 'posCoupon': {
+      const nmEl = $('#posName'), phEl = $('#posPhone'), adEl = $('#posAddress');
+      if (nmEl) UI.pos.name = nmEl.value;
+      if (phEl) UI.pos.phone = phEl.value;
+      if (adEl) UI.pos.address = adEl.value;
       const code = (($('#posCoupon') || {}).value || '').trim();
       if (!code) { toast('اكتب كود الكوبون'); return; }
       const sub = UI.pos.cart.reduce((s, l) => s + l.price * l.qty, 0);
