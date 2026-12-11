@@ -561,8 +561,8 @@ function pageStaff() {
       <div class="card-head"><div class="card-title">شيفتات مفتوحة</div></div>
       ${openShifts.length ? openShifts.map(s => {
         const st = DB.staff.find(x => x.id === s.staffId) || { name: 'موظف' };
-        const cash = DB.orders.filter(o => new Date(o.createdAt) >= new Date(s.openedAt) && o.payment === 'cash' && o.status !== 'cancelled').reduce((a, o) => a + o.total, 0);
-        const n = DB.orders.filter(o => new Date(o.createdAt) >= new Date(s.openedAt) && o.status !== 'cancelled').length;
+        const cash = shiftOrders(s).filter(o => o.payment === 'cash').reduce((a, o) => a + Number(o.total || 0), 0);
+        const n = shiftOrders(s).length;
         return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name)}</div><div class="row-sub">فتح ${timeOf(s.openedAt)} · نقدية افتتاحية ${EGP(s.cashStart)} · ${n} أوردر</div></div><div class="row-price">${EGP(s.cashStart + cash)}</div><button class="btn sm" data-act="printShift" data-id="${s.id}">طباعة</button><button class="btn sm" data-act="shiftClose" data-id="${s.id}">إغلاق</button></div>`;
       }).join('') : '<div class="empty">مفيش شيفت مفتوح — اضغط «بدء شيفت»</div>'}
     </div>
@@ -836,7 +836,7 @@ document.addEventListener('click', e => {
     }
     case 'shiftClose': {
       const sh = DB.shifts.find(x => x.id === id);
-      const cash = DB.orders.filter(o => new Date(o.createdAt) >= new Date(sh.openedAt) && o.payment === 'cash' && o.status !== 'cancelled').reduce((a, o) => a + o.total, 0);
+      const cash = shiftOrders(sh).filter(o => o.payment === 'cash').reduce((a, o) => a + Number(o.total || 0), 0);
       openModal(`<h3>إغلاق الشيفت</h3>
         <div class="note">المتوقع في الدرج: ${EGP(sh.cashStart + cash)} (افتتاحية ${EGP(sh.cashStart)} + كاش ${EGP(cash)})</div>
         <div class="field" style="margin-top:10px"><label>النقدية الفعلية في الدرج</label><input id="shEnd" type="number" value="${sh.cashStart + cash}"></div>
