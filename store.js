@@ -294,6 +294,8 @@ function defaultState() {
     orders: seedOrders(menu.items),
     customers: {},
     coupons: seedCoupons(),
+    offers: seedOffers(),
+    expenses: [],
     suppliers: [],
     purchases: [],
     waste: seedWaste(),
@@ -335,6 +337,8 @@ function loadState() {
     s.stockMoves = s.stockMoves || [];
     s.counts = s.counts || [];
     s.coupons = s.coupons || seedCoupons();
+    s.offers = s.offers || seedOffers();
+    s.expenses = s.expenses || [];
     s.customers = s.customers || {};
     (s.orders || []).forEach(o => { if (o && o.stockDone === undefined) o.stockDone = true; });
     s.purchases = s.purchases || [];
@@ -387,6 +391,32 @@ function nextOrderCode() {
   return code;
 }
 
+function seedOffers() {
+  return [
+    { id: 'of1', name: 'عرض الغدا', type: 'pct', value: 10, min: 150, days: [0, 1, 2, 3, 4, 5, 6], from: '12:00', to: '16:00', active: true },
+    { id: 'of2', name: 'عرض الليل', type: 'amount', value: 30, min: 250, days: [3, 4, 5, 6], from: '22:00', to: '02:00', active: false }
+  ];
+}
+function minutesOf(hhmm) { const b = String(hhmm || '0:0').split(':'); return (Number(b[0]) || 0) * 60 + (Number(b[1]) || 0); }
+function offerLive(o, now) {
+  if (!o || !o.active) return false;
+  const d = (now || new Date());
+  if (Array.isArray(o.days) && o.days.length && o.days.indexOf(d.getDay()) < 0) return false;
+  const cur = d.getHours() * 60 + d.getMinutes(), a = minutesOf(o.from), b = minutesOf(o.to);
+  return a <= b ? (cur >= a && cur <= b) : (cur >= a || cur <= b);
+}
+function liveOffers(now) { return (DB.offers || []).filter(o => offerLive(o, now)); }
+function bestOffer(subtotal, now) {
+  const list = liveOffers(now).filter(o => subtotal >= (Number(o.min) || 0));
+  if (!list.length) return null;
+  let best = null;
+  list.forEach(o => {
+    const v = o.type === 'pct' ? Math.round(subtotal * (Number(o.value) || 0)) / 100 : (Number(o.value) || 0);
+    if (!best || v > best.value) best = { offer: o, value: Math.min(subtotal, v) };
+  });
+  return best;
+}
+
 function seedCoupons() {
   return [
     { code: 'WELCOME10', type: 'pct', value: 10, min: 100, active: true, used: 0 },
@@ -414,6 +444,9 @@ function createOrder(o) {
   let discount = discountType === 'pct' ? Math.round(subtotal * (Number(o.discount) || 0)) / 100 : (Number(o.discount) || 0);
   let couponUsed = null;
   let pointsUsed = 0;
+  let offerUsed = null;
+  const bo = bestOffer(subtotal);
+  if (bo) { discount = discount + bo.value; offerUsed = { name: bo.offer.name, value: bo.value }; }
   if (o.coupon) {
     const cd = couponDiscount(o.coupon, subtotal);
     if (cd.ok) { discount = discount + cd.value; couponUsed = { code: cd.coupon.code, value: cd.value }; }
@@ -434,7 +467,7 @@ function createOrder(o) {
     table: o.table || null, staffId: o.staffId || null, shiftId: o.shiftId || null, branchId: o.branchId || DB.branchId || null, paid: !!o.paid,
     customer: o.customer || { name: 'عميل', phone: '', address: '' },
     lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service,
-    coupon: couponUsed, pointsUsed
+    coupon: couponUsed, pointsUsed, offer: offerUsed
   };
   DB.orders.push(order);
   if (couponUsed) {
