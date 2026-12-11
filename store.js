@@ -413,9 +413,17 @@ function createOrder(o) {
   const discountType = o.discountType === 'pct' ? 'pct' : 'amount';
   let discount = discountType === 'pct' ? Math.round(subtotal * (Number(o.discount) || 0)) / 100 : (Number(o.discount) || 0);
   let couponUsed = null;
+  let pointsUsed = 0;
   if (o.coupon) {
     const cd = couponDiscount(o.coupon, subtotal);
     if (cd.ok) { discount = discount + cd.value; couponUsed = { code: cd.coupon.code, value: cd.value }; }
+  }
+  if (o.usePoints) {
+    const c = DB.customers[(o.customer && o.customer.phone || '').trim()];
+    const have = c ? (Number(c.points) || 0) : 0;
+    pointsUsed = Math.min(Number(o.usePoints) || 0, have);
+    const v = Math.round(pointsUsed * 10) / 100;
+    if (v > 0) discount = discount + v;
   }
   const taxable = Math.max(0, subtotal - discount);
   const tax = Math.round(taxable * (Number(DB.settings.taxRate) || 0)) / 100;
@@ -426,7 +434,7 @@ function createOrder(o) {
     table: o.table || null, staffId: o.staffId || null, shiftId: o.shiftId || null, branchId: o.branchId || DB.branchId || null, paid: !!o.paid,
     customer: o.customer || { name: 'عميل', phone: '', address: '' },
     lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service,
-    coupon: couponUsed
+    coupon: couponUsed, pointsUsed
   };
   DB.orders.push(order);
   if (couponUsed) {
@@ -442,7 +450,7 @@ function createOrder(o) {
       address: order.customer.address || prev.address || '',
       visits: (Number(prev.visits) || 0) + 1,
       total: Math.round(((Number(prev.total) || 0) + Number(order.total || 0)) * 10) / 10,
-      points: (Number(prev.points) || 0) + Math.floor(Number(order.total || 0) / 10),
+      points: Math.max(0, (Number(prev.points) || 0) - pointsUsed + Math.floor(Number(order.total || 0) / 10)),
       lastAt: order.createdAt
     };
   }
