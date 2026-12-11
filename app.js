@@ -375,6 +375,8 @@ function pagePos() {
   let disc = p.discountType === 'pct' ? Math.round(sub * (Number(p.discount || 0))) / 100 : Number(p.discount || 0);
   const cp = p.coupon ? couponDiscount(p.coupon, sub) : null;
   if (cp && cp.ok) disc = disc + cp.value;
+  const liveOffer = bestOffer(sub);
+  if (liveOffer) disc = disc + liveOffer.value;
   const ptsUsed = Math.min(Number(p.usePoints) || 0, custPoints(p.phone));
   const ptsDisc = pointsValue(ptsUsed);
   if (ptsDisc) disc = disc + ptsDisc;
@@ -424,6 +426,7 @@ function pagePos() {
                 <div class="seg">${[['amount', 'مبلغ'], ['pct', 'نسبة %']].map(t => `<button class="${p.discountType === t[0] ? 'active' : ''}" data-act="posDiscType" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
                 <input id="posDisc" type="number" value="${Number(p.discount || 0)}" placeholder="0">
               </div>
+              ${liveOffer ? `<div class="note" style="border:1.5px solid var(--brand);padding:8px;border-radius:10px">عرض ساري دلوقتي: <b>${esc(liveOffer.offer.name)}</b> — خصم ${EGP(liveOffer.value)} ج.م</div>` : ''}
               <div class="field"><label>كوبون خصم (اختياري)</label>
                 <div style="display:flex;gap:6px">
                   <input id="posCoupon" value="${esc(p.coupon || '')}" placeholder="كود الكوبون" style="flex:1" dir="ltr">
@@ -446,6 +449,7 @@ function pagePos() {
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>الإجمالي الفرعي</span><span>${EGP(sub)}</span></div>
               ${disc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خصم</span><span>− ${EGP(disc)}</span></div>` : ''}
               ${ptsDisc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>نقاط ولاء (${ptsUsed} نقطة)</span><span>− ${EGP(ptsDisc)}</span></div>` : ''}
+              ${liveOffer ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>عرض: ${esc(liveOffer.offer.name)}</span><span>− ${EGP(liveOffer.value)}</span></div>` : ''}
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>التوصيل</span><span>${EGP(fee)}</span></div>
               ${tax ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة ${taxRate}%</span><span>${EGP(tax)}</span></div>` : ''}
               ${service ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خدمة ${svcRate}%</span><span>${EGP(service)}</span></div>` : ''}
@@ -603,6 +607,26 @@ function pageCustomers() {
       </div>`).join('') : '<div class="empty">لسه مفيش عملاء — أول أوردر باسم ورقم عميل هيظهر هنا</div>'}
     </div>
     <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">العروض المجدولة</div></div>
+      ${(DB.offers || []).map(o => `<div class="row">
+        <div class="row-main">
+          <div class="row-name">${esc(o.name)} ${offerLive(o) ? '<span class="badge">شغال دلوقتي</span>' : (o.active ? '<span class="badge new">مستني وقته</span>' : '<span class="badge cancelled">موقوف</span>')}</div>
+          <div class="row-sub">${o.type === 'pct' ? o.value + '% خصم' : EGP(o.value) + ' خصم'} · من ${EGP(o.min || 0)} · ${(o.days || []).map(d => ['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][d]).join('، ') || 'كل الأيام'} · من ${o.from} لـ ${o.to}</div>
+        </div>
+        <button class="btn sm ${o.active ? 'ghost' : ''}" data-act="offerToggle" data-id="${o.id}">${o.active ? 'إيقاف' : 'تشغيل'}</button>
+      </div>`).join('') || '<div class="empty">مفيش عروض</div>'}
+      <div class="card-pad" style="display:flex;gap:6px;flex-wrap:wrap">
+        <input id="ofName" placeholder="اسم العرض" style="flex:1;min-width:120px">
+        <input id="ofValue" type="number" placeholder="القيمة" style="width:90px">
+        <select id="ofType"><option value="pct">%</option><option value="amount">ج.م</option></select>
+        <input id="ofMin" type="number" placeholder="أقل أوردر" style="width:110px">
+        <input id="ofFrom" type="time" value="12:00" style="width:110px">
+        <input id="ofTo" type="time" value="16:00" style="width:110px">
+        <button class="btn primary" data-act="offerNew">إضافة عرض</button>
+      </div>
+      <div class="row-sub" style="padding:0 14px 12px">العرض بيتطبق تلقائي في الكاشير في وقته، وبيتجمع مع الكوبون والنقاط.</div>
+    </div>
+    <div class="card" style="margin-top:12px">
       <div class="card-head"><div class="card-title">كوبونات الخصم</div></div>
       ${(DB.coupons || []).map(c => `<div class="row">
         <div class="row-main"><div class="row-name" dir="ltr">${esc(c.code)} ${c.active ? '<span class="badge">شغال</span>' : '<span class="badge cancelled">موقوف</span>'}</div><div class="row-sub">${c.type === 'pct' ? c.value + '% خصم' : EGP(c.value) + ' خصم'} · من ${EGP(c.min || 0)} · استُخدم ${c.used || 0} مرة</div></div>
@@ -702,7 +726,7 @@ function pageStaff() {
   return `
     <div class="page-head">
       <div><div class="page-title">فريق العمل</div><div class="page-sub">${DB.staff.length} موظف · ${openShifts.length} شيفت مفتوح · ${esc(branchName())}</div></div>
-      <div style="display:flex;gap:8px"><button class="btn" data-act="shiftOpen">بدء شيفت</button><button class="btn primary" data-act="staffNew">+ موظف</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="expenseOpen">مصروف نثري</button><button class="btn" data-act="shiftOpen">بدء شيفت</button><button class="btn primary" data-act="staffNew">+ موظف</button></div>
     </div>
     <div class="card" style="margin-bottom:12px">
       <div class="card-head"><div class="card-title">شيفتات مفتوحة</div></div>
@@ -725,10 +749,14 @@ function pageStaff() {
       </div>`).join('')}
     </div>
     <div class="card" style="margin-top:12px">
+      <div class="card-head"><div class="card-title">المصروفات النثرية</div></div>
+      ${(DB.expenses || []).slice(-6).reverse().map(e => `<div class="row"><div class="row-main"><div class="row-name">${esc(e.note || 'مصروف')}</div><div class="row-sub">${new Date(e.at).toLocaleString('ar-EG')}${e.shiftId ? ' · شيفت' : ''}</div></div><div class="row-price">${EGP(e.amount)}</div></div>`).join('') || '<div class="empty">مفيش مصروفات مسجلة</div>'}
+    </div>
+    <div class="card" style="margin-top:12px">
       <div class="card-head"><div class="card-title">آخر الشيفتات المقفولة</div></div>
       ${DB.shifts.filter(s => s.closedAt).slice(-4).reverse().map(s => {
         const st = DB.staff.find(x => x.id === s.staffId) || { name: 'موظف' };
-        const diff = (s.cashEnd || 0) - (s.cashStart + (s.cashSales || 0));
+        const diff = s.diff != null ? s.diff : ((s.cashEnd || 0) - (s.cashStart + (s.cashSales || 0)));
         return `<div class="row"><div class="row-main"><div class="row-name">${esc(st.name)}</div><div class="row-sub">${dateOf(s.openedAt)} · ${timeOf(s.openedAt)} → ${timeOf(s.closedAt)}</div></div><div class="row-price" style="color:${diff < 0 ? '#c0392b' : '#1c7a4d'}">${diff === 0 ? 'مطابق' : (diff > 0 ? '+' : '') + EGP(diff)}</div><button class="btn sm" data-act="printShift" data-id="${s.id}">طباعة</button></div>`;
       }).join('') || '<div class="empty">لسه مفيش شيفتات مقفولة</div>'}
     </div>`;
@@ -901,6 +929,18 @@ document.addEventListener('click', e => {
       const c = findCoupon(id); if (!c) break;
       c.active = !c.active; saveState(); toast(c.active ? 'الكوبون اشتغل' : 'الكوبون اتوقف'); render(); break;
     }
+    case 'offerToggle': {
+      const o = (DB.offers || []).find(x => x.id === id); if (!o) break;
+      o.active = !o.active; saveState(); toast(o.active ? 'العرض اشتغل' : 'العرض اتوقف'); render(); break;
+    }
+    case 'offerNew': {
+      const name = (($('#ofName') || {}).value || '').trim();
+      const value = Number(($('#ofValue') || {}).value) || 0;
+      if (!name || !value) { toast('اكتب اسم العرض وقيمته'); return; }
+      DB.offers = DB.offers || [];
+      DB.offers.push({ id: 'of' + Date.now(), name, type: ($('#ofType') || {}).value || 'pct', value, min: Number(($('#ofMin') || {}).value) || 0, days: [0,1,2,3,4,5,6], from: ($('#ofFrom') || {}).value || '00:00', to: ($('#ofTo') || {}).value || '23:59', active: true });
+      saveState(); toast('تم إضافة العرض'); render(); break;
+    }
     case 'couponNew': {
       const code = (($('#cpCode') || {}).value || '').trim().toUpperCase();
       const value = Number(($('#cpValue') || {}).value) || 0;
@@ -1056,6 +1096,24 @@ document.addEventListener('click', e => {
       saveState(); closeModal(); toast('تم الحفظ'); break;
     }
     case 'staffToggle': { const s = DB.staff.find(x => x.id === id); s.active = !s.active; saveState(); render(); break; }
+    case 'expenseOpen': {
+      const sh = openShiftNow();
+      openModal(`<h3>مصروف نثري</h3>
+        <div class="note">المصروف بيتخصم من المتوقع في الدرج في تقرير الشيفت.</div>
+        <div class="field"><label>المبلغ (ج.م)</label><input id="expAmt" type="number" placeholder="0"></div>
+        <div class="field"><label>البيان</label><input id="expNote" placeholder="مثال: لمبة، توصيل، صيانة"></div>
+        <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="expenseSave">حفظ</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
+      break;
+    }
+    case 'expenseSave': {
+      const amount = Number((($('#expAmt') || {}).value) || 0);
+      const note = (($('#expNote') || {}).value || '').trim();
+      if (!amount) { toast('اكتب المبلغ'); return; }
+      const sh = openShiftNow();
+      DB.expenses = DB.expenses || [];
+      DB.expenses.push({ id: 'ex' + Date.now(), at: new Date().toISOString(), amount, note: note || 'مصروف', shiftId: sh ? sh.id : null });
+      saveState(); closeModal(); toast('تم تسجيل المصروف'); render(); break;
+    }
     case 'shiftOpen': {
       openModal(`<h3>بدء شيفت</h3>
         <div class="field"><label>الموظف</label><select id="shStaff">${DB.staff.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)} — ${esc(s.role)}</option>`).join('')}</select></div>
@@ -1071,9 +1129,13 @@ document.addEventListener('click', e => {
     case 'shiftClose': {
       const sh = DB.shifts.find(x => x.id === id);
       const cash = shiftOrders(sh).filter(o => o.payment === 'cash').reduce((a, o) => a + Number(o.total || 0), 0);
-      openModal(`<h3>إغلاق الشيفت</h3>
-        <div class="note">المتوقع في الدرج: ${EGP(sh.cashStart + cash)} (افتتاحية ${EGP(sh.cashStart)} + كاش ${EGP(cash)})</div>
-        <div class="field" style="margin-top:10px"><label>النقدية الفعلية في الدرج</label><input id="shEnd" type="number" value="${sh.cashStart + cash}"></div>
+      const exps = shiftExpenses(sh);
+      const expTotal = exps.reduce((a, e) => a + Number(e.amount || 0), 0);
+      const expected = sh.cashStart + cash - expTotal;
+      openModal(`<h3>إغلاق الشيفت — تسوية الدرج</h3>
+        <div class="note">المتوقع في الدرج: ${EGP(expected)} (افتتاحية ${EGP(sh.cashStart)} + كاش ${EGP(cash)}${expTotal ? ' − مصروفات ' + EGP(expTotal) : ''})</div>
+        ${expTotal ? `<div class="row-sub">المصروفات: ${exps.map(e => esc(e.note || 'مصروف') + ' ' + EGP(e.amount)).join(' · ')}</div>` : ''}
+        <div class="field" style="margin-top:10px"><label>النقدية الفعلية في الدرج</label><input id="shEnd" type="number" value="${expected}"></div>
         <div class="modal-actions"><button class="btn primary" style="flex:1" data-act="shiftEnd" data-id="${id}" data-v="${cash}">إغلاق الشيفت</button><button class="btn ghost" data-act="closeModal">إلغاء</button></div>`);
       break;
     }
@@ -1082,6 +1144,8 @@ document.addEventListener('click', e => {
       sh.closedAt = new Date().toISOString();
       sh.cashEnd = Number($('#shEnd').value) || 0;
       sh.cashSales = Number(v) || 0;
+      sh.expected = Math.round((Number(sh.cashStart || 0) + Number(v || 0) - shiftExpenses(sh).reduce((a, e) => a + Number(e.amount || 0), 0)) * 10) / 10;
+      sh.diff = Math.round((Number(sh.cashEnd || 0) - sh.expected) * 10) / 10;
       saveState(); closeModal(); toast('تم إغلاق الشيفت');
       printShift(sh.id);
       break;
@@ -1315,6 +1379,12 @@ function shiftOrders(sh) {
     return x >= from && x <= to && o.status !== 'cancelled';
   });
 }
+function shiftExpenses(sh) {
+  const from = new Date(sh.openedAt).getTime();
+  const to = sh.closedAt ? new Date(sh.closedAt).getTime() : Date.now();
+  return (DB.expenses || []).filter(e => { const x = new Date(e.at).getTime(); return x >= from && x <= to; });
+}
+
 function printShift(id) {
   const sh = (DB.shifts || []).find(x => x.id === id);
   if (!sh) return;
@@ -1325,7 +1395,9 @@ function printShift(id) {
   const total = list.reduce((a, o) => a + Number(o.total || 0), 0);
   const disc = list.reduce((a, o) => a + Number(o.discount || 0), 0);
   const cash = sum('cash');
-  const expected = Number(sh.cashStart || 0) + cash;
+  const exps = shiftExpenses(sh);
+  const expTotal = exps.reduce((a, e) => a + Number(e.amount || 0), 0);
+  const expected = Number(sh.cashStart || 0) + cash - expTotal;
   const closed = !!sh.closedAt;
   const actual = closed ? Number(sh.cashEnd || 0) : null;
   const diff = closed ? actual - expected : null;
@@ -1349,6 +1421,7 @@ function printShift(id) {
     <hr>
     <table>
       <tr><td>نقدية افتتاحية</td><td style="text-align:left">${EGP(sh.cashStart || 0)}</td></tr>
+      ${expTotal ? `<tr><td>مصروفات نثرية (${exps.length})</td><td style="text-align:left">− ${EGP(expTotal)}</td></tr>` : ''}
       <tr><td>المتوقع في الدرج</td><td style="text-align:left">${EGP(expected)}</td></tr>
       ${closed ? `<tr><td>النقدية الفعلية</td><td style="text-align:left">${EGP(actual)}</td></tr>
       <tr><td style="font-weight:bold">الفرق</td><td style="text-align:left;font-weight:bold">${diff === 0 ? 'مطابق' : (diff > 0 ? '+' : '') + EGP(diff)}</td></tr>` : ''}
