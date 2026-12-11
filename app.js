@@ -242,7 +242,7 @@ function orderCard(o, compact) {
       </div>
       <div class="row-price">${EGP(o.total)}</div>
     </div>
-    ${compact ? '' : `<div class="order-lines">${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}</span><span>${EGP(l.price * l.qty)}</span></div>`).join('')}</div>`}
+    ${compact ? '' : `<div class="order-lines">${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? `<div class="row-sub opts">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}</span><span>${EGP(l.price * l.qty)}</span></div>`).join('')}</div>`}
     ${!compact && o.type === 'delivery' && o.customer.address ? `<div class="order-meta">${esc(o.customer.address)}</div>` : ''}
     <div class="order-actions">
       ${o.status === 'new' ? `<button class="btn sm primary" data-act="status" data-id="${o.id}" data-v="preparing">بدء التحضير</button>` : ''}
