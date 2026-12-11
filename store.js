@@ -317,6 +317,7 @@ function loadState() {
     });
     s.suppliers = s.suppliers || [];
     s.recipes = s.recipes || {};
+    if (!Object.keys(s.recipes).length) s.recipes = seedRecipes(s.items);
     s.stockMoves = s.stockMoves || [];
     s.counts = s.counts || [];
     (s.orders || []).forEach(o => { if (o && o.stockDone === undefined) o.stockDone = true; });
