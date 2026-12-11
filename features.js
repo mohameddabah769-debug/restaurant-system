@@ -39,6 +39,55 @@ function pageBarista() {
     </div>`;
 }
 
+
+/* ---------- شاشة المطبخ (محطات) ---------- */
+function itemById(id) { return (DB.items || []).find(x => x.id === id); }
+function stationOf(item) {
+  const c = (DB.cats || []).find(x => x.id === (item && item.cat));
+  return (c && c.station) || 'kitchen';
+}
+function kitchenTickets(station) {
+  return (DB.orders || []).filter(o => ['new', 'preparing', 'out'].indexOf(o.status) >= 0).map(o => {
+    const lines = (o.lines || []).filter(l => stationOf(itemById(l.id) || {}) === station);
+    if (!lines.length) return null;
+    const copy = Object.assign({}, o);
+    copy.klines = lines;
+    return copy;
+  }).filter(Boolean).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+}
+function pageKitchen() {
+  const stations = (DB.settings && DB.settings.stations) || [{ id: 'kitchen', name: 'المطبخ' }];
+  const st = UI.station && stations.some(x => x.id === UI.station) ? UI.station : stations[0].id;
+  const tickets = kitchenTickets(st);
+  const cols = [
+    { st: 'new', label: 'طلبات جديدة' },
+    { st: 'preparing', label: 'قيد التحضير' },
+    { st: 'out', label: 'جاهز' }
+  ];
+  return `
+    <div class="page-head"><div><div class="page-title">شاشة المطبخ</div><div class="page-sub">كل محطة بتشوف الأصناف بتاعتها بس</div></div></div>
+    <div class="seg wrap" style="margin-bottom:12px">
+      ${stations.map(s => `<button class="${st === s.id ? 'active' : ''}" data-fact="station" data-id="${s.id}">${esc(s.name)}</button>`).join('')}
+    </div>
+    <div class="barista-cols">
+      ${cols.map(col => `
+        <div class="barista-col">
+          <div class="barista-col-head">${col.label} <span class="pill">${tickets.filter(o => o.status === col.st).length}</span></div>
+          ${tickets.filter(o => o.status === col.st).map(o => `
+            <div class="barista-card">
+              <div class="barista-top"><span class="bcode">#${o.code}</span><span class="btime">${new Date(o.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span></div>
+              <div class="bmeta">${o.type === 'dinein' ? 'صالة · ترابيزة ' + (o.table || '-') : o.type === 'delivery' ? 'توصيل' : 'استلام'}</div>
+              <div class="blines">${(o.klines || []).map(l => `<div><span>${l.qty}× ${esc(l.name)}</span>${l.opts && l.opts.length ? `<div class="bopt">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}</div>`).join('')}</div>
+              <div class="bacts">
+                ${o.status === 'new' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="preparing">ابدأ التحضير</button>` : ''}
+                ${o.status === 'preparing' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="out">جاهز</button>` : ''}
+                ${o.status === 'out' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="delivered">تم التسليم</button>` : ''}
+              </div>
+            </div>`).join('') || '<div class="empty">مفيش طلبات للمحطة دي</div>'}
+        </div>`).join('')}
+    </div>`;
+}
+
 /* ---------- الهالك ---------- */
 function pageWaste() {
   const rows = (DB.waste || []).slice().reverse();
@@ -236,6 +285,7 @@ document.addEventListener('click', e => {
       DB.payroll.push({ id: 'py' + Date.now(), staffId: ($('#yStaff') || {}).value, month: ($('#yMonth') || {}).value || new Date().toISOString().slice(0, 7), bonus: Number(($('#yBonus') || {}).value) || 0, deduction: Number(($('#yDed') || {}).value) || 0 });
       saveState(); closeModal(); toast('تم تسجيل الراتب'); render(); break;
     }
+    case 'station': { UI.station = id; render(); break; }
     case 'splitOpen': splitOpen(id); break;
     case 'splitMode': { UI.splitMode = id; splitOpen(v); break; }
     case 'splitItems': {
