@@ -293,6 +293,7 @@ function defaultState() {
     tables: TABLES,
     orders: seedOrders(menu.items),
     customers: {},
+    coupons: seedCoupons(),
     suppliers: [],
     purchases: [],
     waste: seedWaste(),
@@ -333,6 +334,8 @@ function loadState() {
     else { const def = seedRecipes(s.items); Object.keys(def).forEach(k => { if (!(k in s.recipes)) s.recipes[k] = def[k]; }); }
     s.stockMoves = s.stockMoves || [];
     s.counts = s.counts || [];
+    s.coupons = s.coupons || seedCoupons();
+    s.customers = s.customers || {};
     (s.orders || []).forEach(o => { if (o && o.stockDone === undefined) o.stockDone = true; });
     s.purchases = s.purchases || [];
     s.waste = s.waste || [];
@@ -384,12 +387,36 @@ function nextOrderCode() {
   return code;
 }
 
+function seedCoupons() {
+  return [
+    { code: 'WELCOME10', type: 'pct', value: 10, min: 100, active: true, used: 0 },
+    { code: 'FRYER50', type: 'amount', value: 50, min: 300, active: true, used: 0 }
+  ];
+}
+function findCoupon(code) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  return (DB.coupons || []).find(x => String(x.code || '').toUpperCase() === c) || null;
+}
+function couponDiscount(code, subtotal) {
+  const c = findCoupon(code);
+  if (!c || !c.active) return { ok: false, msg: 'الكوبون مش موجود أو موقوف' };
+  if (subtotal < (Number(c.min) || 0)) return { ok: false, msg: 'الكوبون بيتفعّل من ' + (c.min) + ' ج.م' };
+  const v = c.type === 'pct' ? Math.round(subtotal * (Number(c.value) || 0)) / 100 : (Number(c.value) || 0);
+  return { ok: true, value: Math.min(subtotal, v), coupon: c, msg: 'تم تطبيق كوبون ' + c.code };
+}
+
 function createOrder(o) {
   const code = nextOrderCode();
   const fee = o.type === 'delivery' ? Number(DB.settings.fee || 0) : 0;
   const subtotal = o.lines.reduce((s, l) => s + l.price * l.qty, 0);
   const discountType = o.discountType === 'pct' ? 'pct' : 'amount';
-  const discount = discountType === 'pct' ? Math.round(subtotal * (Number(o.discount) || 0)) / 100 : (Number(o.discount) || 0);
+  let discount = discountType === 'pct' ? Math.round(subtotal * (Number(o.discount) || 0)) / 100 : (Number(o.discount) || 0);
+  let couponUsed = null;
+  if (o.coupon) {
+    const cd = couponDiscount(o.coupon, subtotal);
+    if (cd.ok) { discount = discount + cd.value; couponUsed = { code: cd.coupon.code, value: cd.value }; }
+  }
   const taxable = Math.max(0, subtotal - discount);
   const tax = Math.round(taxable * (Number(DB.settings.taxRate) || 0)) / 100;
   const service = Math.round(taxable * (Number(DB.settings.serviceRate) || 0)) / 100;
@@ -398,11 +425,26 @@ function createOrder(o) {
     type: o.type, status: 'new', payment: o.payment || 'cash', source: o.source || 'cashier',
     table: o.table || null, staffId: o.staffId || null, shiftId: o.shiftId || null, branchId: o.branchId || DB.branchId || null, paid: !!o.paid,
     customer: o.customer || { name: 'عميل', phone: '', address: '' },
-    lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service
+    lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service,
+    coupon: couponUsed
   };
   DB.orders.push(order);
-  if (order.customer.phone && order.customer.address) {
-    DB.customers[order.customer.phone] = { name: order.customer.name, address: order.customer.address };
+  if (couponUsed) {
+    const c = findCoupon(couponUsed.code);
+    if (c) c.used = (Number(c.used) || 0) + 1;
+  }
+  const key = (order.customer.phone || '').trim() || ('name:' + (order.customer.name || '').trim());
+  if (key && key !== 'name:') {
+    const prev = DB.customers[key] || { visits: 0, total: 0, points: 0 };
+    DB.customers[key] = {
+      name: order.customer.name || prev.name || 'عميل',
+      phone: (order.customer.phone || '').trim(),
+      address: order.customer.address || prev.address || '',
+      visits: (Number(prev.visits) || 0) + 1,
+      total: Math.round(((Number(prev.total) || 0) + Number(order.total || 0)) * 10) / 10,
+      points: (Number(prev.points) || 0) + Math.floor(Number(order.total || 0) / 10),
+      lastAt: order.createdAt
+    };
   }
   saveState();
   return order;
