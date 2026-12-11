@@ -566,8 +566,8 @@ function pageCustomers() {
     <div class="card" style="margin-top:12px">
       <div class="card-head"><div class="card-title">كوبونات الخصم</div></div>
       ${(DB.coupons || []).map(c => `<div class="row">
-        <div class="row-main"><div class="row-name" dir="ltr">${esc(c.code)}</div><div class="row-sub">${c.type === 'pct' ? c.value + '% خصم' : EGP(c.value) + ' خصم'} · من ${EGP(c.min || 0)} · استُخدم ${c.used || 0} مرة</div></div>
-        <button class="btn sm ${c.active ? '' : 'ghost'}" data-act="couponToggle" data-id="${esc(c.code)}">${c.active ? 'موقوف' : 'شغّله'}</button>
+        <div class="row-main"><div class="row-name" dir="ltr">${esc(c.code)} ${c.active ? '<span class="badge">شغال</span>' : '<span class="badge cancelled">موقوف</span>'}</div><div class="row-sub">${c.type === 'pct' ? c.value + '% خصم' : EGP(c.value) + ' خصم'} · من ${EGP(c.min || 0)} · استُخدم ${c.used || 0} مرة</div></div>
+        <button class="btn sm ${c.active ? 'ghost' : ''}" data-act="couponToggle" data-id="${esc(c.code)}">${c.active ? 'إيقاف' : 'تشغيل'}</button>
       </div>`).join('') || '<div class="empty">مفيش كوبونات</div>'}
       <div class="card-pad" style="display:flex;gap:6px;flex-wrap:wrap">
         <input id="cpCode" placeholder="كود جديد" dir="ltr" style="flex:1;min-width:120px">
