@@ -523,13 +523,13 @@ function countModal() {
 }
 function poModal() {
   const low = DB.stock.filter(s => Number(s.qty) <= Number(s.min));
-  const list = low.length ? low : DB.stock;
+  const list = low.concat(DB.stock.filter(s => Number(s.qty) > Number(s.min)));
   openModal(`<h3>أمر شراء</h3>
     <div class="note">${low.length ? 'الأصناف دي وصلت للحد الأدنى — عدّل الكميات واطلب.' : 'مفيش أصناف تحت الحد الأدنى، بس تقدر تطلب أي صنف.'}</div>
     <div class="stack" style="margin-top:10px">
       ${list.map(s => `<div class="row">
         <div class="row-main"><div class="row-name">${esc(s.name)}</div><div class="row-sub">المتاح ${s.qty} ${esc(s.unit)} · الحد الأدنى ${s.min} · تكلفة ${EGP(s.cost || 0)}</div></div>
-        <input class="poQty" data-id="${s.id}" type="number" step="0.001" placeholder="0" style="width:100px">
+        <input class="poQty" data-id="${s.id}" type="number" step="0.001" placeholder="${Math.max(1, Math.ceil((Number(s.min) * 2) - Number(s.qty)))}" style="width:100px">
       </div>`).join('')}
     </div>
     <div class="field" style="margin-top:10px"><label>المورد (اختياري)</label><input id="poSupplier" placeholder="اسم المورد"></div>
