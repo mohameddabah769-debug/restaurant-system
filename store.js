@@ -2,6 +2,26 @@
 const STORE_KEY = 'fryer_restaurant_v1';
 const TABLES = 25; // عدد ترابيزات الفرع
 
+/* ===== خيارات الأصناف (إضافات وموديفايرز) ===== */
+function defaultOptsFor(catId) {
+  const G = (id, name, type, required, choices) => ({ id, name, type, required, choices: choices.map(c => ({ id: c[0], name: c[1], price: c[2] })) });
+  if (catId === 'rap') return [
+    G('sauce', 'الصوص', 'single', true, [['ch', 'تشيز', 0], ['bbq', 'باربكيو', 0], ['fire', 'فاير', 0], ['ranch', 'رانش', 0]])
+  ];
+  if (catId === 'burger') return [
+    G('sauce', 'الصوص', 'single', false, [['texas', 'تكساس', 0], ['ranch', 'رانش', 0], ['boston', 'بوسطن', 0], ['bbq', 'باربكيو', 0]]),
+    G('add', 'إضافات', 'multi', false, [['cheese', 'جبنة شيدر', 15], ['bacon', 'بيف بيكون', 25], ['fries', 'بطاطس داخل', 15], ['mozz', 'موتزريلا ستيك', 20]])
+  ];
+  if (catId === 'chicken') return [
+    G('sauce', 'الصوص', 'single', true, [['ranch', 'رانش', 0], ['bbq', 'باربكيو', 0], ['fire', 'فاير', 0], ['cheese', 'جبنة', 0]]),
+    G('add', 'إضافات', 'multi', false, [['fries', 'بطاطس داخل', 15], ['cheese', 'جبنة زيادة', 10], ['bacon', 'بيف بيكون', 25]])
+  ];
+  if (catId === 'meals') return [
+    G('bread', 'نوع العيش', 'single', false, [['baladi', 'عيش بلدي', 0], ['saj', 'عيش صاج', 5]])
+  ];
+  return [];
+}
+
 function seedMenu() {
   const cats = [
     { id: 'rap', name: 'راب', emoji: '🌯' },
@@ -55,6 +75,7 @@ function seedMenu() {
       price: it[2],
       desc: it[3],
       sizes: it[4] || null,
+      opts: defaultOptsFor(it[1]),
       available: true
     }))
   };
@@ -232,6 +253,7 @@ function loadState() {
     const s = JSON.parse(raw);
     if (!s || !s.items || !s.orders) return defaultState();
     s.tables = TABLES;
+    (s.items || []).forEach(it => { if (it && !Array.isArray(it.opts)) it.opts = defaultOptsFor(it.cat); });
     s.suppliers = s.suppliers || [];
     s.purchases = s.purchases || [];
     s.waste = s.waste || [];
