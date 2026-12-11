@@ -449,7 +449,7 @@ function pagePos() {
             </div>
             <div style="font-size:13px;color:var(--muted)">
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>الإجمالي الفرعي</span><span>${EGP(sub)}</span></div>
-              ${disc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خصم</span><span>− ${EGP(disc)}</span></div>` : ''}
+              ${(disc - (liveOffer ? liveOffer.value : 0)) ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>خصم</span><span>− ${EGP(disc - (liveOffer ? liveOffer.value : 0))}</span></div>` : ''}
               ${ptsDisc ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>نقاط ولاء (${ptsUsed} نقطة)</span><span>− ${EGP(ptsDisc)}</span></div>` : ''}
               ${liveOffer ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>عرض: ${esc(liveOffer.offer.name)}</span><span>− ${EGP(liveOffer.value)}</span></div>` : ''}
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span>التوصيل</span><span>${EGP(fee)}</span></div>
