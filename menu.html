@@ -131,11 +131,24 @@
   const params = new URLSearchParams(location.search);
   const table = params.get('table');
 
-  const state = { sizeFor: null, cart: [], type: table ? 'dinein' : 'delivery', pay: 'cash', name: '', phone: '', address: '', cat: 'all', done: null, sheet: false };
+  const state = { optFor: null, sizeSel: null, chosen: {}, cart: [], type: table ? 'dinein' : 'delivery', pay: 'cash', name: '', phone: '', address: '', cat: 'all', done: null, sheet: false };
 
   const types = table ? [['dinein', 'صالة'], ['pickup', 'استلام']] : [['delivery', 'توصيل'], ['pickup', 'استلام']];
 
   function priceOf(it) { return it.sizes ? Math.min.apply(null, it.sizes.map(s => s.price)) : it.price; }
+  function optsOf(it) { return Array.isArray(it && it.opts) ? it.opts.filter(g => g && g.choices && g.choices.length) : []; }
+  function chosenList(it) {
+    const out = [];
+    optsOf(it).forEach(g => (state.chosen[g.id] || []).forEach(cid => {
+      const c = g.choices.find(x => x.id === cid);
+      if (c) out.push({ g: g.id, gname: g.name, c: c.id, cname: c.name, price: Number(c.price) || 0 });
+    }));
+    return out;
+  }
+  function openOpts(it) {
+    state.optFor = it; state.chosen = {}; state.sizeSel = it.sizes ? null : 0;
+    state.sheet = true; renderSheet();
+  }
   function sizeWord(l) { return l === 'S' ? 'سنجل' : l === 'D' ? 'دبل' : l; }
   function subtotal() { return state.cart.reduce((s, l) => s + l.price * l.qty, 0); }
   function count() { return state.cart.reduce((s, l) => s + l.qty, 0); }
@@ -193,15 +206,33 @@
         <div class="cn-form"><button class="cn-btn ghost" style="width:100%" data-close="1">تم</button></div></div></div>`;
       return;
     }
-    if (state.sizeFor) {
-      const it = state.sizeFor;
+    if (state.optFor) {
+      const it = state.optFor;
+      const gs = optsOf(it);
+      const sizes = it.sizes || [];
+      const sizeIx = state.sizeSel;
+      const base = sizes.length ? (sizeIx == null ? null : sizes[sizeIx].price) : it.price;
+      const picked = chosenList(it);
+      const extra = picked.reduce((s, c) => s + c.price, 0);
+      const total = base == null ? 0 : base + extra;
+      const missing = gs.some(g => g.required && !(state.chosen[g.id] || []).length);
+      const ok = base != null && !missing;
       root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
         <div class="cn-sheet-head"><h3>${esc(it.name)}</h3><button class="cn-x" data-close="1">✕</button></div>
-        <div class="cn-form">${it.sizes.map((sz, ix) => `<button class="cn-btn ghost" style="width:100%;margin-bottom:8px;display:flex;justify-content:space-between" data-size="${ix}"><span>${sizeWord(sz.label)}</span><span>${EGP(sz.price)} ج.م</span></button>`).join('')}</div>
+        <div class="cn-form">
+          ${sizes.length ? `<div class="cn-field"><label>الحجم</label><div class="cn-pay">${sizes.map((sz, ix) => `<button class="${sizeIx === ix ? 'on' : ''}" data-size="${ix}">${sizeWord(sz.label)} · ${EGP(sz.price)}</button>`).join('')}</div></div>` : ''}
+          ${gs.map(g => `<div class="cn-field"><label>${esc(g.name)}${g.required ? ' *' : ''}${g.type === 'multi' ? ' — تقدر تختار أكتر من واحدة' : ''}</label>
+            <div class="cn-pay">${g.choices.map(c => {
+              const on = (state.chosen[g.id] || []).indexOf(c.id) >= 0;
+              return `<button class="${on ? 'on' : ''}" data-opt="${g.id}:${c.id}">${esc(c.name)}${c.price ? ' +' + EGP(c.price) : ''}</button>`;
+            }).join('')}</div></div>`).join('')}
+        </div>
+        <div class="cn-total"><span>الإجمالي</span><span>${money(total)}</span></div>
+        <div class="cn-form"><button class="cn-btn" style="width:100%" data-optadd="1" ${ok ? '' : 'disabled'}>أضف للسلة${ok ? ' — ' + money(total) : (base == null ? ' — اختار الحجم' : ' — اختار ' + esc(gs.filter(g => g.required && !(state.chosen[g.id] || []).length).map(g => g.name).join(' و ')))}</button></div>
       </div></div>`;
       return;
     }
-    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div><div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
+    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div>${(l.opts || []).length ? `<div class="cn-line-sub" style="opacity:.85">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}<div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
       <div class="cn-qty"><button data-dec="${l.id}">−</button><span>${l.qty}</span><button data-inc="${l.id}">+</button></div></div>`).join('');
     root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
       <div class="cn-sheet-head"><h3>سلة الطلب</h3><button class="cn-x" data-close="1">✕</button></div>
@@ -228,11 +259,8 @@
   function addItem(id) {
     const it = DB.items.find(x => x.id === id);
     if (!it) return;
-    if (it.sizes) {
-      state.sizeFor = it; state.sheet = true; renderSheet(); return;
-    } else {
-      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), name: it.name, price: it.price, qty: 1 });
-    }
+    if (it.sizes || optsOf(it).length) { openOpts(it); return; }
+    state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), name: it.name, price: it.price, qty: 1, opts: [] });
     renderBar(); renderSheet();
   }
 
@@ -245,10 +273,29 @@
     else if (t.dataset.inc) { const l = state.cart.find(x => x.id === t.dataset.inc); if (l) l.qty++; renderBar(); renderSheet(); }
     else if (t.dataset.dec) { const l = state.cart.find(x => x.id === t.dataset.dec); if (l) { l.qty--; if (l.qty <= 0) state.cart = state.cart.filter(x => x !== l); } renderBar(); renderSheet(); }
     else if (t.dataset.pay) { state.pay = t.dataset.pay; capture(); renderSheet(); }
-    else if (t.dataset.size != null) { const it = state.sizeFor; if (!it) return; const sz = it.sizes[Number(t.dataset.size)];
-      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), name: it.name + ' (' + sizeWord(sz.label) + ')', price: sz.price, qty: 1 });
-      state.sizeFor = null; state.sheet = false; renderBar(); renderSheet(); }
-    else if (t.dataset.close) { state.sizeFor = null; state.sheet = false; renderSheet(); }
+    else if (t.dataset.size != null) { state.sizeSel = Number(t.dataset.size); renderSheet(); }
+    else if (t.dataset.opt) {
+      const it = state.optFor; if (!it) return;
+      const bits = t.dataset.opt.split(':'), gid = bits[0], cid = bits[1];
+      const g = optsOf(it).find(x => x.id === gid); if (!g) return;
+      const cur = state.chosen[gid] || [];
+      if (g.type === 'multi') state.chosen[gid] = cur.indexOf(cid) >= 0 ? cur.filter(x => x !== cid) : cur.concat([cid]);
+      else state.chosen[gid] = cur.indexOf(cid) >= 0 ? [] : [cid];
+      renderSheet();
+    }
+    else if (t.dataset.optadd) {
+      const it = state.optFor; if (!it) return;
+      const sizes = it.sizes || [];
+      const base = sizes.length ? sizes[state.sizeSel].price : it.price;
+      if (base == null) return;
+      const picked = chosenList(it);
+      const total = base + picked.reduce((s, c) => s + c.price, 0);
+      const nm = it.name + (sizes.length && state.sizeSel != null ? ' (' + sizeWord(sizes[state.sizeSel].label) + ')' : '');
+      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), name: nm, price: total, qty: 1, opts: picked.map(c => ({ gname: c.gname, cname: c.cname, price: c.price })) });
+      state.optFor = null; state.sheet = false; state.chosen = {};
+      renderBar(); renderSheet();
+    }
+    else if (t.dataset.close) { state.optFor = null; state.sheet = false; renderSheet(); }
     else if (t.dataset.send) { send(); }
     else if (t.dataset.call) { sendCall(); }
   });
@@ -299,7 +346,7 @@
       if (raw) {
         const st = JSON.parse(raw);
         st.orders = st.orders || [];
-        st.orders.unshift({ id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: state.pay, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ name: l.name, price: l.price, qty: l.qty })) });
+        st.orders.unshift({ id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: state.pay, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] })) });
         localStorage.setItem(KEY, JSON.stringify(st));
       }
     } catch (e) {}
