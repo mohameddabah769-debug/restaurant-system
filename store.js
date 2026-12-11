@@ -207,6 +207,42 @@ function seedOrders(items) {
   return orders;
 }
 
+
+/* ===== الوصفات وخصم المخزون ===== */
+function seedRecipes(items) {
+  const by = {}; (items || []).forEach(i => by[i.name] = i);
+  const R = {};
+  const add = (name, arr) => { const it = by[name]; if (it) R[it.id] = arr; };
+  add('تشيكن رانش', [{ stockId: 'st1', qty: 0.18 }, { stockId: 'st8', qty: 0.15 }, { stockId: 'st9', qty: 0.05 }]);
+  add('سكار', [{ stockId: 'st1', qty: 0.2 }, { stockId: 'st6', qty: 1 }]);
+  add('بطاطس سادة', [{ stockId: 'st8', qty: 0.2 }, { stockId: 'st9', qty: 0.05 }]);
+  add('تشيز فرايز', [{ stockId: 'st8', qty: 0.2 }, { stockId: 'st5', qty: 0.03 }, { stockId: 'st9', qty: 0.05 }]);
+  add('راب تشكن بطاطس', [{ stockId: 'st1', qty: 0.15 }, { stockId: 'st7', qty: 1 }, { stockId: 'st8', qty: 0.1 }]);
+  add('فراير برجر', [{ stockId: 'st1', qty: 0.18 }, { stockId: 'st6', qty: 1 }]);
+  return R;
+}
+
+function deductForOrder(s, order) {
+  if (!s || !order || order.stockDone) return;
+  const recipes = s.recipes || {};
+  const moves = [];
+  (order.lines || []).forEach(l => {
+    const rec = recipes[l.id];
+    if (!rec || !rec.length) return;
+    rec.forEach(r => {
+      const it = (s.stock || []).find(x => x && x.id === r.stockId);
+      if (!it) return;
+      const q = (Number(r.qty) || 0) * (Number(l.qty) || 0);
+      if (!q) return;
+      const before = Number(it.qty) || 0;
+      it.qty = Math.max(0, Math.round((before - q) * 1000) / 1000);
+      moves.push({ stockId: it.id, name: it.name, qty: -q, before, after: it.qty, orderCode: order.code, at: new Date().toISOString() });
+    });
+  });
+  s.stockMoves = (s.stockMoves || []).concat(moves).slice(-400);
+  order.stockDone = true;
+}
+
 function defaultState() {
   const menu = seedMenu();
   return {
@@ -235,6 +271,9 @@ function defaultState() {
     cats: menu.cats.map(c => Object.assign({ station: c.id === 'chicken' ? 'fryer' : 'kitchen' }, c)),
     items: menu.items,
     stock: seedStock(),
+    recipes: seedRecipes(menu.items),
+    stockMoves: [],
+    counts: [],
     branches: seedBranches(),
     branchId: 'b1',
     staff: seedStaff(),
@@ -277,6 +316,10 @@ function loadState() {
       if (DEMO_STREETS.indexOf(o.customer.address) >= 0) o.customer.address = 'شارع تجريبي - عمارة ' + ((DEMO_STREETS.indexOf(o.customer.address) % 5) + 1);
     });
     s.suppliers = s.suppliers || [];
+    s.recipes = s.recipes || {};
+    s.stockMoves = s.stockMoves || [];
+    s.counts = s.counts || [];
+    (s.orders || []).forEach(o => { if (o && o.stockDone === undefined) o.stockDone = true; });
     s.purchases = s.purchases || [];
     s.waste = s.waste || [];
     (s.stock || []).forEach(it => { if (it && it.cost == null) it.cost = STOCK_COST[it.id] != null ? STOCK_COST[it.id] : 0; });
