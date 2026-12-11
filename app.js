@@ -147,6 +147,8 @@ function render() {
     return;
   }
   renderShell();
+  const offEl = document.getElementById('offlineBadge');
+  if (offEl) offEl.style.display = navigator.onLine ? 'none' : 'inline-block';
   const map = { home: pageHome, orders: pageOrders, bot: pageBot, menu: pageMenu, pos: pagePos, tables: pageTables, qr: pageQr, barista: pageBarista, kitchen: pageKitchen, customers: pageCustomers, reservations: pageReservations, waste: pageWaste, suppliers: pageSuppliers, payroll: pagePayroll, reports: pageReports, stock: pageStock, staff: pageStaff, settings: pageSettings };
   $('#view').innerHTML = (map[UI.page] || pageHome)() + '<div class="site-foot"><div>© 2026 — محفوظ حق الطبع والنشر لدى سند ديجيتال لتطوير البرمجيات</div><div><bdi dir="ltr">Eng. Mohamed M. Dabah</bdi></div><div>رقم تليفون: <bdi dir="ltr">+201501084747</bdi></div></div>';
   if (UI.page === 'bot') {
@@ -419,7 +421,7 @@ function pagePos() {
                 </div>
               </div>
               <div class="field"><label>اسم العميل</label><input id="posName" value="${esc(p.name)}" placeholder="اسم العميل"></div>
-              <div class="field"><label>رقم الموبايل</label><input id="posPhone" value="${esc(p.phone)}" placeholder="01xxxxxxxxx"></div>
+              <div class="field"><label>رقم الموبايل</label><input id="posPhone" value="${esc(p.phone)}" placeholder="01xxxxxxxxx" oninput="var h=document.getElementById('ptsHint'); if(h) h.textContent=custPoints(this.value);"></div>
               ${p.type === 'dinein' ? `<div class="field"><label>رقم الترابيزة</label><select id="posTable">${Array.from({ length: DB.tables || 25 }, (_, i) => i + 1).map(n => `<option value="${n}" ${p.table === n ? 'selected' : ''}>ترابيزة ${n}</option>`).join('')}</select></div>` : ''}
               ${p.type === 'delivery' ? `<div class="field"><label>العنوان</label><input id="posAddress" value="${esc(p.address)}" placeholder="الشارع وعلامة مميزة"></div>` : ''}
               <div class="field"><label>خصم على الفاتورة</label>
@@ -435,7 +437,7 @@ function pagePos() {
                 ${p.coupon ? `<div class="row-sub">كوبون مطبّق: <b dir="ltr">${esc(p.coupon)}</b> <button class="btn sm ghost" data-act="posCouponClear">شيل</button></div>` : ''}
               </div>
               <div class="field"><label>نقاط الولاء</label>
-                <div class="row-sub">العميل عنده <b>${custPoints(p.phone)}</b> نقطة (100 نقطة = 10 ج.م خصم)</div>
+                <div class="row-sub">العميل عنده <b id="ptsHint">${custPoints(p.phone)}</b> نقطة (100 نقطة = 10 ج.م خصم)</div>
                 <div style="display:flex;gap:6px;margin-top:6px">
                   <input id="posPoints" type="number" min="0" value="${Number(p.usePoints) || 0}" placeholder="نقاط تستخدمها" style="flex:1">
                   <button class="btn sm" data-act="posUsePoints">تطبيق</button>
