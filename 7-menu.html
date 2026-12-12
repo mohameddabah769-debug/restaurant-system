@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8f020a">
+<title>القلاية — اطلب أونلاين</title>
+<link rel="stylesheet" href="styles.css?v=12">
+<style>
+  :root{--brush:#8f020a;--brush-2:#a3151a;--paper:#f7ecdd;--ink:#2b1a14}
+  body{background:var(--paper)}
+  .cn-wrap{max-width:560px;margin:0 auto;padding-bottom:96px}
+  /* header */
+  .cn-banner{margin:0}
+  .cn-banner img{display:block;width:100%;height:auto}
+  .cn-head{padding:10px 14px 10px;background:linear-gradient(180deg,#fdf6ea,#f7ecdd)}
+  .cn-hours{margin:0 0 2px}
+  .cn-brand{display:flex;align-items:center;gap:12px}
+  .cn-logo{width:66px;height:66px;flex:none;display:grid;place-items:center}
+  .cn-logo img{width:100%;height:100%;object-fit:contain}
+  .cn-name{font-size:26px;font-weight:800;color:var(--brush);line-height:1}
+  .cn-tag{font-size:12.5px;color:#7a6a5c;margin-top:4px}
+  .cn-hours{display:inline-block;margin-top:8px;background:#fff;border:1px solid #e7d9c4;color:#6b5a4b;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:800}
+  .cn-types{display:flex;gap:8px;margin-top:12px}
+  .cn-type{flex:1;border:1.5px solid #e2d3bd;background:#fff;border-radius:12px;padding:9px 4px;font-size:13px;font-weight:800;color:#6b5a4b}
+  .cn-type.on{background:var(--brush);border-color:var(--brush);color:#fff}
+  /* category rail */
+  .cn-video{margin:12px 14px 2px;border-radius:16px;overflow:hidden;background:#2b1a14;position:relative}
+  .cn-video video{display:block;width:100%;height:auto;background:#2b1a14}
+  .cn-video-cap{position:absolute;inset-inline:0;bottom:0;padding:8px 12px;font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.62),transparent)}
+  .cn-cats{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:6px;padding:9px 14px;background:rgba(247,236,221,.97);backdrop-filter:blur(6px);border-bottom:1px solid #eadbc4}
+  .cn-cats::-webkit-scrollbar{display:none}
+  .cn-cat{flex:none;border:0;background:#efe0cb;color:#6b5a4b;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800}
+  .cn-cat.on{background:var(--brush);color:#fff}
+  /* section header in printed-menu style */
+  .cn-sec{margin:18px 14px 6px;position:relative;background:var(--brush);color:#fff;border-radius:16px 22px 18px 20px;padding:12px 16px;box-shadow:0 4px 0 rgba(143,2,10,.16);overflow:hidden}
+  .cn-sec:after{content:"";position:absolute;inset:0;background:radial-gradient(120px 40px at 85% 120%,rgba(255,255,255,.12),transparent 70%);pointer-events:none}
+  .cn-sec h2{margin:0;font-size:19px;font-weight:800;letter-spacing:.5px;display:flex;align-items:baseline;gap:10px}
+  .cn-sec h2 small{font-size:11px;opacity:.8;letter-spacing:2px;font-weight:700}
+  /* items */
+  .cn-item{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-bottom:1px dashed #e3d3bb}
+  .cn-item:last-child{border-bottom:0}
+  .cn-item-main{flex:1;min-width:0}
+  .cn-item-name{font-size:15px;font-weight:800;color:var(--ink)}
+  .cn-item-desc{font-size:11.5px;color:#7a6a5c;margin-top:3px;line-height:1.55}
+  .cn-item-price{margin-top:6px;font-size:15px;font-weight:800;color:var(--brush)}
+  .cn-item-price .sd{font-size:12px;font-weight:800;color:#7a6a5c}
+  .cn-add{flex:none;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--brush);background:#fff;color:var(--brush);font-size:22px;font-weight:800;line-height:1}
+  .cn-add:active{background:var(--brush);color:#fff}
+  /* branches */
+  .cn-branch{margin:18px 14px 0;background:var(--brush);color:#fff;border-radius:18px;padding:14px 16px}
+  .cn-branch h3{margin:0 0 8px;font-size:14px}
+  .cn-branch .row{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.18)}
+  .cn-branch .row:last-child{border-bottom:0}
+  .cn-branch a{color:#fff;font-weight:800;text-decoration:none}
+  .cn-qr{margin-top:10px;display:flex;align-items:center;gap:10px;font-size:11px;opacity:.9}
+  .cn-qr img{width:64px;height:64px;border-radius:8px;background:#fff;padding:4px}
+  /* cart bar */
+  .cn-bar{position:fixed;bottom:0;inset-inline:0;z-index:40;background:#fff;border-top:1px solid #eadbc4;box-shadow:0 -6px 18px rgba(80,40,20,.10);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .cn-bar-in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px}
+  .cn-bar-txt{flex:1;font-size:12.5px;color:#7a6a5c}
+  .cn-bar-txt b{display:block;font-size:16px;color:var(--ink)}
+  .cn-btn{background:var(--brush);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-size:14px;font-weight:800}
+  .cn-btn[disabled]{opacity:.45}
+  .cn-btn.ghost{background:#fff;color:var(--brush);border:1.5px solid var(--brush)}
+  /* sheet */
+  .cn-bg{position:fixed;inset:0;background:rgba(30,16,10,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .cn-sheet{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:0 0 calc(12px + env(safe-area-inset-bottom));max-height:84vh;overflow-y:auto}
+  .cn-sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 8px;border-bottom:1px solid #f0e6d6;position:sticky;top:0;background:#fff}
+  .cn-sheet-head h3{margin:0;font-size:16px}
+  .cn-x{border:0;background:#f4ece0;width:32px;height:32px;border-radius:50%;font-size:15px;color:#6b5a4b}
+  .cn-line{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid #f6efe4}
+  .cn-line-main{flex:1;min-width:0}
+  .cn-line-name{font-size:13.5px;font-weight:800}
+  .cn-line-sub{font-size:11px;color:#8a7a6c;margin-top:2px}
+  .cn-qty{display:flex;align-items:center;gap:8px}
+  .cn-qty button{width:30px;height:30px;border-radius:9px;border:1px solid #e2d3bd;background:#fff;font-size:16px;font-weight:800;color:var(--brush)}
+  .cn-qty span{min-width:18px;text-align:center;font-weight:800;font-size:13px}
+  .cn-form{padding:12px 16px}
+  .cn-field{margin-bottom:10px}
+  .cn-field label{display:block;font-size:12px;font-weight:800;color:#6b5a4b;margin-bottom:5px}
+  .cn-field input,.cn-field textarea{width:100%;border:1.5px solid #e2d3bd;border-radius:11px;padding:11px 12px;font:inherit;font-size:14px;background:#fffdf9}
+  .cn-pay{display:flex;gap:8px}
+  .cn-pay button{flex:1;border:1.5px solid #e2d3bd;background:#fff;border-radius:11px;padding:10px;font-size:13px;font-weight:800;color:#6b5a4b}
+  .cn-pay button.on{background:var(--brush);border-color:var(--brush);color:#fff}
+  .cn-eta{margin-top:8px;margin-inline-start:6px;background:var(--brush);color:#fff;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:800}
+  .cn-pay-note{border:1.5px solid #e2d3bd;background:#fffdf9;border-radius:11px;padding:10px 12px;font-size:12.5px;font-weight:800;color:#6b5a4b}
+  .cn-eta-line{margin:0 0 10px;background:#fff4ef;border:1.5px dashed #e0b3a6;color:var(--brush);border-radius:11px;padding:9px 12px;font-size:12.5px;font-weight:800}
+  .cn-total{display:flex;justify-content:space-between;font-size:15px;font-weight:800;padding:10px 16px;border-top:1px solid #f0e6d6}
+  .cn-empty{padding:26px 16px;text-align:center;color:#8a7a6c;font-size:13px}
+  .cn-done{padding:22px 18px 6px;text-align:center}
+  .cn-done .big{font-size:34px;font-weight:800;color:var(--brush)}
+  .cn-done p{color:#6b5a4b;font-size:13px;margin-top:6px}
+  .cn-done-ic{width:54px;height:54px;border-radius:50%;background:#e9f6ec;color:#1f8a44;display:grid;place-items:center;font-size:28px;font-weight:800;margin:0 auto 10px}
+  .cn-done-title{font-size:17px;font-weight:800;color:var(--ink)}
+  .cn-done-code{font-size:26px;font-weight:800;color:var(--brush);margin-top:2px}
+  .cn-done-rows{margin:14px 0 4px;border:1px solid #efe3d1;border-radius:12px;overflow:hidden;text-align:start}
+  .cn-done-rows>div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;font-size:12.5px;border-bottom:1px solid #f6efe4}
+  .cn-done-rows>div:last-child{border-bottom:0}
+  .cn-done-rows span{color:#8a7a6c}
+  .cn-done-rows b{color:var(--ink);font-weight:800}
+  .cn-note{width:100%;border:1.5px dashed #e2d3bd;background:#fffdf9;border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);min-height:46px;resize:vertical}
+  .cn-note:focus{outline:0;border-color:var(--brush);border-style:solid}
+  .cn-note-hint{font-size:11px;color:#8a7a6c;margin-top:5px}
+  .cn-note{font-size:11px;color:#8a7a6c;text-align:center;padding:12px 16px 0}
+</style>
+</head>
+<body>
+<div class="cn-wrap">
+  <div class="cn-banner"><img src="hero.webp" alt="القلاية — Fried chicken &amp; burger"></div>
+  <div class="cn-head">
+    <div class="cn-hours" id="cHours"></div>
+    <div class="cn-eta" id="cEta" style="display:none"></div>
+    <div class="cn-types" id="cTypes"></div>
+  </div>
+  <div class="cn-video">
+    <video controls playsinline preload="metadata" poster="hero.webp" src="intro.mp4"></video>
+    <div class="cn-video-cap">القلاية — من الفراير للطبق</div>
+  </div>
+  <div class="cn-cats" id="cCats"></div>
+  <div id="cMenu"></div>
+  <div class="cn-branch" id="cBranches"></div>
+  <div class="cn-note">الأسعار بالجنيه المصري — الأوردر بيوصل للمطبخ على طول</div>
+  <div class="cn-foot">© سند ديجيتال لتطوير البرمجيات — 2026</div>
+</div>
+
+<div class="cn-bar">
+  <div class="cn-bar-in">
+    <div class="cn-bar-txt"><b id="cTotal">0 ج.م</b><span id="cCount">السلة فاضية</span></div>
+    <button class="cn-btn" id="cOpen" disabled>السلة</button>
+  </div>
+</div>
+
+<div id="cRoot"></div>
+
+<script src="store.js?v=41"></script>
+<script>
+(function () {
+  const S = DB.settings;
+  const ETA = Number(S.deliveryEta || 0) || 40;
+  const money = n => Number(n).toLocaleString('en-US') + ' ج.م';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const EGP = n => Number(n).toLocaleString('en-US');
+
+  const BRIDGE_DEFAULT = 'https://restaurant-bot-production-ce16aef3.up.railway.app';
+  const params = new URLSearchParams(location.search);
+  const table = params.get('table');
+
+  const state = { optFor: null, sizeSel: null, chosen: {}, note: '', cart: [], type: table ? 'dinein' : 'delivery', pay: 'cash', name: '', phone: '', address: '', cat: 'all', done: null, sheet: false };
+
+  const types = table ? [['dinein', 'صالة'], ['pickup', 'استلام']] : [['delivery', 'توصيل'], ['pickup', 'استلام']];
+
+  function priceOf(it) { return it.sizes ? Math.min.apply(null, it.sizes.map(s => s.price)) : it.price; }
+  function optsOf(it) { return Array.isArray(it && it.opts) ? it.opts.filter(g => g && g.choices && g.choices.length) : []; }
+  function chosenList(it) {
+    const out = [];
+    optsOf(it).forEach(g => (state.chosen[g.id] || []).forEach(cid => {
+      const c = g.choices.find(x => x.id === cid);
+      if (c) out.push({ g: g.id, gname: g.name, c: c.id, cname: c.name, price: Number(c.price) || 0 });
+    }));
+    return out;
+  }
+  function openOpts(it) {
+    state.optFor = it; state.chosen = {}; state.note = ''; state.sizeSel = it.sizes ? null : 0;
+    state.sheet = true; renderSheet();
+  }
+  function sizeWord(l) { return l === 'S' ? 'سنجل' : l === 'D' ? 'دبل' : l; }
+  function subtotal() { return state.cart.reduce((s, l) => s + l.price * l.qty, 0); }
+  function count() { return state.cart.reduce((s, l) => s + l.qty, 0); }
+
+  function renderHead() {
+    document.getElementById('cHours').textContent = S.hours || '';
+    const etaEl = document.getElementById('cEta');
+    if (state.type === 'delivery') { etaEl.innerHTML = 'التوصيل في حوالي <b>' + ETA + ' دقيقة</b>'; etaEl.style.display = 'inline-block'; }
+    else { etaEl.innerHTML = ''; etaEl.style.display = 'none'; }
+    document.getElementById('cTypes').innerHTML = types.map(([id, label]) =>
+      `<button class="cn-type ${state.type === id ? 'on' : ''}" data-type="${id}">${label}</button>`).join('');
+    document.getElementById('cCats').innerHTML = [{ id: 'all', name: 'كل الأقسام' }].concat(DB.cats)
+      .map(c => `<button class="cn-cat ${state.cat === c.id ? 'on' : ''}" data-cat="${c.id}">${esc(c.name)}</button>`).join('');
+    document.getElementById('cBranches').innerHTML = `
+      <h3>فروعنا</h3>
+      <div class="row"><span>${esc(S.address)}</span><a href="tel:${esc(S.phone)}" dir="ltr">${esc(S.phone)}</a></div>
+      <div class="row"><span>${esc(S.address2)}</span><a href="tel:${esc(S.phone2)}" dir="ltr">${esc(S.phone2)}</a></div>
+      <div class="row"><span>أوردرات</span><a href="tel:${esc(S.ordersPhone || '')}" dir="ltr">${esc(S.ordersPhone || '')}</a></div>
+      <div class="cn-qr"><img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=4&data=${encodeURIComponent(location.origin + location.pathname + '?table=1')}" alt="QR"><span>امسح الكود واطلب من موبايلك</span></div>`;
+  }
+
+  function renderMenu() {
+    const cats = state.cat === 'all' ? DB.cats : DB.cats.filter(c => c.id === state.cat);
+    document.getElementById('cMenu').innerHTML = cats.map(c => {
+      const items = DB.items.filter(i => i.cat === c.id && i.available);
+      if (!items.length) return '';
+      return `<div class="cn-sec"><h2>${esc(c.name)}<small>${esc(({ rap: 'RAP', burger: 'BURGER', chicken: 'CHICKEN', meals: 'MEALS', sauce: 'SAUCE', additions: 'ADDITIONS' })[c.id] || '')}</small></h2></div>
+        <div class="cn-items">${items.map(i => `
+          <div class="cn-item">
+            <div class="cn-item-main">
+              <div class="cn-item-name">${esc(i.name)}</div>
+              ${i.desc ? `<div class="cn-item-desc">${esc(i.desc)}</div>` : ''}
+              <div class="cn-item-price">${i.sizes ? i.sizes.map(s => `${sizeWord(s.label)} <span dir="ltr">${EGP(s.price)}</span>`).join(' · ') : EGP(i.price) + ' ج.م'}</div>
+            </div>
+            <button class="cn-add" data-add="${i.id}">+</button>
+          </div>`).join('')}</div>`;
+    }).join('');
+  }
+
+  function renderBar() {
+    document.getElementById('cTotal').textContent = money(subtotal());
+    document.getElementById('cCount').textContent = count() ? count() + ' صنف في السلة' : 'السلة فاضية';
+    document.getElementById('cOpen').disabled = !count();
+  }
+
+  function renderSheet() {
+    const root = document.getElementById('cRoot');
+    if (!state.sheet) { root.innerHTML = ''; return; }
+    if (state.sending && !state.done) {
+      root.innerHTML = `<div class="cn-bg"><div class="cn-sheet"><div class="cn-done"><div class="big">...</div><p>بيتبعت للمطبخ</p></div></div></div>`;
+      return;
+    }
+    if (state.done) {
+      const d = state.done;
+      const etaTxt = d.type === 'delivery' ? 'توصيل — حوالي ' + (d.eta || ETA) + ' دقيقة' : d.type === 'pickup' ? 'استلام من الفرع' : 'صالة — ترابيزة ' + (d.table || '');
+      root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
+        <div class="cn-done">
+          <div class="cn-done-ic">✓</div>
+          <div class="cn-done-title">تم استلام أوردرك</div>
+          <div class="cn-done-code">#${d.code}</div>
+          <div class="cn-done-rows">
+            <div><span>نوع الأوردر</span><b>${etaTxt}</b></div>
+            <div><span>الإجمالي</span><b>${money(d.total)}</b></div>
+            <div><span>الدفع</span><b>كاش عند الاستلام</b></div>
+          </div>
+          <p>${d.type === 'delivery' ? 'المطبخ استلم الطلب وهنكلمك على ' + esc(state.phone || '') : 'المطبخ استلم الطلب'}</p>
+        </div>
+        <div class="cn-form"><button class="cn-btn" style="width:100%" data-close="1">رجوع للمنيو</button></div></div></div>`;
+      return;
+    }
+    if (state.optFor) {
+      const it = state.optFor;
+      const gs = optsOf(it);
+      const sizes = it.sizes || [];
+      const sizeIx = state.sizeSel;
+      const base = sizes.length ? (sizeIx == null ? null : sizes[sizeIx].price) : it.price;
+      const picked = chosenList(it);
+      const extra = picked.reduce((s, c) => s + c.price, 0);
+      const total = base == null ? 0 : base + extra;
+      const missing = gs.some(g => g.required && !(state.chosen[g.id] || []).length);
+      const ok = base != null && !missing;
+      root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
+        <div class="cn-sheet-head"><h3>${esc(it.name)}</h3><button class="cn-x" data-close="1">✕</button></div>
+        <div class="cn-form">
+          ${sizes.length ? `<div class="cn-field"><label>الحجم</label><div class="cn-pay">${sizes.map((sz, ix) => `<button class="${sizeIx === ix ? 'on' : ''}" data-size="${ix}">${sizeWord(sz.label)} · ${EGP(sz.price)}</button>`).join('')}</div></div>` : ''}
+          ${gs.map(g => `<div class="cn-field"><label>${esc(g.name)}${g.required ? ' *' : ''}${g.type === 'multi' ? ' — تقدر تختار أكتر من واحدة' : ''}</label>
+            <div class="cn-pay">${g.choices.map(c => {
+              const on = (state.chosen[g.id] || []).indexOf(c.id) >= 0;
+              return `<button class="${on ? 'on' : ''}" data-opt="${g.id}:${c.id}">${esc(c.name)}${c.price ? ' +' + EGP(c.price) : ''}</button>`;
+            }).join('')}</div></div>`).join('')}
+          <div class="cn-field"><label>ملاحظة على الصنف <span style="font-weight:600;color:#a3937f">(اختياري)</span></label>
+            <textarea id="fNote" class="cn-note" rows="2" maxlength="120" placeholder="من غير مخلل، صوص زيادة، تقطيع...">${esc(state.note || '')}</textarea>
+            <div class="cn-note-hint">الملاحظة بتوصل للمطبخ مع الصنف ده بالظبط</div></div>
+        </div>
+        <div class="cn-total"><span>الإجمالي</span><span>${money(total)}</span></div>
+        <div class="cn-form"><button class="cn-btn" style="width:100%" data-optadd="1" ${ok ? '' : 'disabled'}>أضف للسلة${ok ? ' — ' + money(total) : (base == null ? ' — اختار الحجم' : ' — اختار ' + esc(gs.filter(g => g.required && !(state.chosen[g.id] || []).length).map(g => g.name).join(' و ')))}</button></div>
+      </div></div>`;
+      return;
+    }
+    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div>${(l.opts || []).length ? `<div class="cn-line-sub" style="opacity:.85">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="cn-line-sub" style="color:#8f020a">📝 ${esc(l.note)}</div>` : ''}<div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
+      <div class="cn-qty"><button data-dec="${l.id}">−</button><span>${l.qty}</span><button data-inc="${l.id}">+</button></div></div>`).join('');
+    root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
+      <div class="cn-sheet-head"><h3>سلة الطلب</h3><button class="cn-x" data-close="1">✕</button></div>
+      ${state.cart.length ? lines : '<div class="cn-empty">السلة فاضية — اختار من المنيو</div>'}
+      <div class="cn-form">
+        ${state.type === 'delivery' ? `
+          <div class="cn-field"><label>الاسم</label><input id="fName" value="${esc(state.name)}" placeholder="اسمك"></div>
+          <div class="cn-field"><label>الموبايل</label><input id="fPhone" value="${esc(state.phone)}" inputmode="tel" placeholder="01xxxxxxxxx"></div>
+          <div class="cn-field"><label>العنوان</label><textarea id="fAddr" rows="2" placeholder="الشارع وعلامة مميزة">${esc(state.address)}</textarea></div>`
+        : `<div class="cn-field"><label>الاسم</label><input id="fName" value="${esc(state.name)}" placeholder="اسمك"></div>
+           <div class="cn-field"><label>الموبايل</label><input id="fPhone" value="${esc(state.phone)}" inputmode="tel" placeholder="01xxxxxxxxx"></div>`}
+        ${state.type === 'delivery' ? `<div class="cn-eta-line">وقت التوصيل التقريبي: حوالي <b>${ETA} دقيقة</b></div>` : ''}
+        <div class="cn-field"><label>الدفع</label><div class="cn-pay-note">كاش عند الاستلام — الدفع أونلاين هيتاح قريبًا</div></div>
+      </div>
+      <div class="cn-total"><span>الإجمالي</span><span>${money(subtotal())}</span></div>
+      <div class="cn-form"><button class="cn-btn ghost" style="width:100%;margin-bottom:8px" data-call="1">🔔 نداء الويتر</button><button class="cn-btn" style="width:100%" data-send="1" ${state.cart.length ? '' : 'disabled'}>تأكيد الطلب</button></div>
+    </div></div>`;
+  }
+
+  function renderAll() { renderHead(); renderMenu(); renderBar(); renderSheet(); }
+
+  function addItem(id) {
+    const it = DB.items.find(x => x.id === id);
+    if (!it) return;
+    openOpts(it); // كل صنف بيفتح شاشة التفاصيل عشان العميل يقدر يكتب ملاحظة
+  }
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.type) { state.type = t.dataset.type; renderAll(); }
+    else if (t.dataset.cat) { state.cat = t.dataset.cat; renderHead(); renderMenu(); }
+    else if (t.dataset.add) { addItem(t.dataset.add); }
+    else if (t.dataset.inc) { const l = state.cart.find(x => x.id === t.dataset.inc); if (l) l.qty++; renderBar(); renderSheet(); }
+    else if (t.dataset.dec) { const l = state.cart.find(x => x.id === t.dataset.dec); if (l) { l.qty--; if (l.qty <= 0) state.cart = state.cart.filter(x => x !== l); } renderBar(); renderSheet(); }
+    else if (t.dataset.pay) { state.pay = t.dataset.pay; capture(); renderSheet(); }
+    else if (t.dataset.size != null) { state.sizeSel = Number(t.dataset.size); renderSheet(); }
+    else if (t.dataset.opt) {
+      const it = state.optFor; if (!it) return;
+      const bits = t.dataset.opt.split(':'), gid = bits[0], cid = bits[1];
+      const g = optsOf(it).find(x => x.id === gid); if (!g) return;
+      const cur = state.chosen[gid] || [];
+      if (g.type === 'multi') state.chosen[gid] = cur.indexOf(cid) >= 0 ? cur.filter(x => x !== cid) : cur.concat([cid]);
+      else state.chosen[gid] = cur.indexOf(cid) >= 0 ? [] : [cid];
+      renderSheet();
+    }
+    else if (t.dataset.optadd) {
+      const it = state.optFor; if (!it) return;
+      const sizes = it.sizes || [];
+      const base = sizes.length ? sizes[state.sizeSel].price : it.price;
+      if (base == null) return;
+      const picked = chosenList(it);
+      const total = base + picked.reduce((s, c) => s + c.price, 0);
+      const nm = it.name + (sizes.length && state.sizeSel != null ? ' (' + sizeWord(sizes[state.sizeSel].label) + ')' : '');
+      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), itemId: it.id, name: nm, price: total, qty: 1, opts: picked.map(c => ({ gname: c.gname, cname: c.cname, price: c.price })), note: (state.note || '').trim() });
+      state.optFor = null; state.sheet = false; state.chosen = {}; state.note = '';
+      renderBar(); renderSheet();
+    }
+    else if (t.dataset.close) {
+      state.optFor = null; state.sheet = false;
+      if (state.done) { state.done = null; state.cart = []; state.note = ''; renderBar(); }
+      renderSheet();
+    }
+    else if (t.dataset.send) { send(); }
+    else if (t.dataset.call) { sendCall(); }
+  });
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'fNote') state.note = e.target.value; });
+  document.getElementById('cOpen').addEventListener('click', () => {
+    if (state.done) { state.done = null; state.cart = []; state.note = ''; renderBar(); }
+    state.sheet = true; renderSheet();
+  });
+
+  function capture() {
+    const n = document.getElementById('fName'), p = document.getElementById('fPhone'), a = document.getElementById('fAddr');
+    if (n) state.name = n.value.trim();
+    if (p) state.phone = p.value.trim();
+    if (a) state.address = a.value.trim();
+  }
+
+  function sendCall() {
+    const base = (((S.apiBase || '') + '').trim().replace(/\/+$/, '')) || BRIDGE_DEFAULT;
+    const btn = document.querySelector('[data-call]');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنادي الويتر...'; }
+    const done = (ok) => {
+      if (btn) { btn.disabled = false; btn.textContent = '🔔 نداء الويتر'; }
+      alert(ok ? ('تم نداء الويتر — ترابيزة ' + (table || 1)) : 'مش قادر أوصل للمطعم دلوقتي، جرّب تاني');
+    };
+    fetch(base + '/api/public/calls', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ table: Number(table) || 1, note: '' })
+    }).then(r => r.ok).then(ok => {
+      if (ok) return done(true);
+      saveCallLocal(); done(false);
+    }).catch(() => { saveCallLocal(); done(false); });
+  }
+
+  function saveCallLocal() {
+    try {
+      const KEY = (typeof STORE_KEY === 'string') ? STORE_KEY : 'fryer_restaurant_v1';
+      const raw = localStorage.getItem(KEY);
+      const st = raw ? JSON.parse(raw) : (typeof defaultState === 'function' ? defaultState() : null);
+      if (!st) return;
+      st.calls = st.calls || [];
+      st.calls.push({ id: 'c' + Date.now(), table: table || 1, at: new Date().toISOString(), status: 'open' });
+      localStorage.setItem(KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  function saveLocal(total) {
+    const code = 1000 + Math.floor(Math.random() * 9000);
+    try {
+      const KEY = (typeof STORE_KEY === 'string') ? STORE_KEY : 'fryer_restaurant_v1';
+      const raw = localStorage.getItem(KEY);
+      const st = raw ? JSON.parse(raw) : (typeof defaultState === 'function' ? defaultState() : null);
+      if (st) {
+        st.orders = st.orders || [];
+        const ord = { id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: 'cash', etaMinutes: state.type === 'delivery' ? ETA : 0, etaAt: state.type === 'delivery' ? new Date(Date.now() + ETA * 60000).toISOString() : null, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ id: l.itemId || null, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [], note: l.note || '' })) };
+        st.orders.unshift(ord);
+        if (typeof deductForOrder === 'function') deductForOrder(st, ord);
+        localStorage.setItem(KEY, JSON.stringify(st));
+      }
+    } catch (e) {}
+    state.done = { code, total, type: state.type, eta: ETA, table: table || null };
+    state.sending = false;
+    state.cart = []; state.note = '';
+    renderBar(); renderSheet();
+  }
+
+  function send() {
+    capture();
+    if (!state.name) { alert('اكتب اسمك'); return; }
+    if (!state.phone) { alert('اكتب رقم الموبايل'); return; }
+    if (state.type === 'delivery' && !state.address) { alert('اكتب عنوان التوصيل'); return; }
+    const total = subtotal();
+    const lines = state.cart.map(l => ({ name: l.name, price: l.price, qty: l.qty, note: l.note || '', opts: (l.opts || []).map(o => o.cname) }));
+    const base = (((S.apiBase || '') + '').trim().replace(/\/+$/, '')) || BRIDGE_DEFAULT;
+    state.sending = true;
+    renderSheet();
+    fetch(base + '/api/public/orders', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: state.type, table: table || null, payment: 'cash', etaMinutes: state.type === 'delivery' ? ETA : 0, customer: { name: state.name, phone: state.phone, address: state.address }, lines: lines })
+    }).then(r => r.json().then(d => ({ ok: r.ok, d: d }))).then(res => {
+      if (res.ok && res.d && res.d.ok) {
+        state.done = { code: res.d.code, total: res.d.total, type: state.type, eta: ETA, table: table || null };
+        state.sending = false;
+        state.cart = []; state.note = '';
+        renderBar(); renderSheet();
+      } else { saveLocal(total); }
+    }).catch(() => { saveLocal(total); });
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
