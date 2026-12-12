@@ -28,7 +28,7 @@ function pageBarista() {
             <div class="barista-card">
               <div class="barista-top"><span class="bcode">#${o.code}</span><span class="btime">${new Date(o.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span></div>
               <div class="bmeta">${o.type === 'dinein' ? 'صالة · ترابيزة ' + (o.table || '-') : o.type === 'delivery' ? 'توصيل · حوالي ' + (Number(o.etaMinutes || (DB.settings || {}).deliveryEta || 0) || 40) + ' دقيقة' : 'استلام'} · ${esc((o.customer || {}).name || 'عميل')}</div>
-              <div class="blines">${(o.lines || []).map(l => `<div><span>${l.qty}× ${esc(l.name)}</span>${l.opts && l.opts.length ? `<div class="bopt">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="bopt" style="color:#8f020a;font-weight:800">📝 ${esc(l.note)}</div>` : ''}</div>`).join('')}</div>
+              <div class="blines">${(o.lines || []).map(l => `<div><span>${l.qty}× ${esc(l.name)}</span>${l.opts && l.opts.length ? `<div class="bopt">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="bopt" style="color:#8f020a;font-weight:800">ملاحظة: ${esc(l.note)}</div>` : ''}</div>`).join('')}</div>
               <div class="bacts">
                 ${o.status === 'new' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="preparing">ابدأ التحضير</button>` : ''}
                 ${o.status === 'preparing' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="${o.type === 'delivery' ? 'out' : 'delivered'}">${o.type === 'delivery' ? 'خرج مع الدليفري' : 'جاهز'}</button>` : ''}
@@ -76,7 +76,7 @@ function pageKitchen() {
             <div class="barista-card">
               <div class="barista-top"><span class="bcode">#${o.code}</span><span class="btime">${new Date(o.createdAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}</span></div>
               <div class="bmeta">${o.type === 'dinein' ? 'صالة · ترابيزة ' + (o.table || '-') : o.type === 'delivery' ? 'توصيل · حوالي ' + (Number(o.etaMinutes || (DB.settings || {}).deliveryEta || 0) || 40) + ' دقيقة' : 'استلام'}</div>
-              <div class="blines">${(o.klines || []).map(l => `<div><span>${l.qty}× ${esc(l.name)}</span>${l.opts && l.opts.length ? `<div class="bopt">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="bopt" style="color:#8f020a;font-weight:800">📝 ${esc(l.note)}</div>` : ''}</div>`).join('')}</div>
+              <div class="blines">${(o.klines || []).map(l => `<div><span>${l.qty}× ${esc(l.name)}</span>${l.opts && l.opts.length ? `<div class="bopt">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="bopt" style="color:#8f020a;font-weight:800">ملاحظة: ${esc(l.note)}</div>` : ''}</div>`).join('')}</div>
               <div class="bacts">
                 ${o.status === 'new' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="preparing">ابدأ التحضير</button>` : ''}
                 ${o.status === 'preparing' ? `<button class="btn sm primary" data-fact="bstatus" data-id="${o.id}" data-v="out">جاهز</button>` : ''}
