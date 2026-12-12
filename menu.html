@@ -264,7 +264,7 @@
       </div></div>`;
       return;
     }
-    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div>${(l.opts || []).length ? `<div class="cn-line-sub" style="opacity:.85">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="cn-line-sub" style="color:#8f020a">📝 ${esc(l.note)}</div>` : ''}<div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
+    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div>${(l.opts || []).length ? `<div class="cn-line-sub" style="opacity:.85">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="cn-line-sub" style="color:#8f020a">ملاحظة: ${esc(l.note)}</div>` : ''}<div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
       <div class="cn-qty"><button data-dec="${l.id}">−</button><span>${l.qty}</span><button data-inc="${l.id}">+</button></div></div>`).join('');
     root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
       <div class="cn-sheet-head"><h3>سلة الطلب</h3><button class="cn-x" data-close="1">✕</button></div>
