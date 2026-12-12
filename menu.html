@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#8f020a">
 <title>القلاية — اطلب أونلاين</title>
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 <style>
   :root{--brush:#8f020a;--brush-2:#a3151a;--paper:#f7ecdd;--ink:#2b1a14}
   body{background:var(--paper)}
@@ -84,11 +84,25 @@
   .cn-pay{display:flex;gap:8px}
   .cn-pay button{flex:1;border:1.5px solid #e2d3bd;background:#fff;border-radius:11px;padding:10px;font-size:13px;font-weight:800;color:#6b5a4b}
   .cn-pay button.on{background:var(--brush);border-color:var(--brush);color:#fff}
+  .cn-eta{margin-top:8px;margin-inline-start:6px;background:var(--brush);color:#fff;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:800}
+  .cn-pay-note{border:1.5px solid #e2d3bd;background:#fffdf9;border-radius:11px;padding:10px 12px;font-size:12.5px;font-weight:800;color:#6b5a4b}
+  .cn-eta-line{margin:0 0 10px;background:#fff4ef;border:1.5px dashed #e0b3a6;color:var(--brush);border-radius:11px;padding:9px 12px;font-size:12.5px;font-weight:800}
   .cn-total{display:flex;justify-content:space-between;font-size:15px;font-weight:800;padding:10px 16px;border-top:1px solid #f0e6d6}
   .cn-empty{padding:26px 16px;text-align:center;color:#8a7a6c;font-size:13px}
-  .cn-done{padding:26px 18px;text-align:center}
+  .cn-done{padding:22px 18px 6px;text-align:center}
   .cn-done .big{font-size:34px;font-weight:800;color:var(--brush)}
   .cn-done p{color:#6b5a4b;font-size:13px;margin-top:6px}
+  .cn-done-ic{width:54px;height:54px;border-radius:50%;background:#e9f6ec;color:#1f8a44;display:grid;place-items:center;font-size:28px;font-weight:800;margin:0 auto 10px}
+  .cn-done-title{font-size:17px;font-weight:800;color:var(--ink)}
+  .cn-done-code{font-size:26px;font-weight:800;color:var(--brush);margin-top:2px}
+  .cn-done-rows{margin:14px 0 4px;border:1px solid #efe3d1;border-radius:12px;overflow:hidden;text-align:start}
+  .cn-done-rows>div{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;font-size:12.5px;border-bottom:1px solid #f6efe4}
+  .cn-done-rows>div:last-child{border-bottom:0}
+  .cn-done-rows span{color:#8a7a6c}
+  .cn-done-rows b{color:var(--ink);font-weight:800}
+  .cn-note{width:100%;border:1.5px dashed #e2d3bd;background:#fffdf9;border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);min-height:46px;resize:vertical}
+  .cn-note:focus{outline:0;border-color:var(--brush);border-style:solid}
+  .cn-note-hint{font-size:11px;color:#8a7a6c;margin-top:5px}
   .cn-note{font-size:11px;color:#8a7a6c;text-align:center;padding:12px 16px 0}
 </style>
 </head>
@@ -97,6 +111,7 @@
   <div class="cn-banner"><img src="hero.webp" alt="القلاية — Fried chicken &amp; burger"></div>
   <div class="cn-head">
     <div class="cn-hours" id="cHours"></div>
+    <div class="cn-eta" id="cEta" style="display:none"></div>
     <div class="cn-types" id="cTypes"></div>
   </div>
   <div class="cn-video">
@@ -119,10 +134,11 @@
 
 <div id="cRoot"></div>
 
-<script src="store.js?v=40"></script>
+<script src="store.js?v=41"></script>
 <script>
 (function () {
   const S = DB.settings;
+  const ETA = Number(S.deliveryEta || 0) || 40;
   const money = n => Number(n).toLocaleString('en-US') + ' ج.م';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const EGP = n => Number(n).toLocaleString('en-US');
@@ -131,7 +147,7 @@
   const params = new URLSearchParams(location.search);
   const table = params.get('table');
 
-  const state = { optFor: null, sizeSel: null, chosen: {}, cart: [], type: table ? 'dinein' : 'delivery', pay: 'cash', name: '', phone: '', address: '', cat: 'all', done: null, sheet: false };
+  const state = { optFor: null, sizeSel: null, chosen: {}, note: '', cart: [], type: table ? 'dinein' : 'delivery', pay: 'cash', name: '', phone: '', address: '', cat: 'all', done: null, sheet: false };
 
   const types = table ? [['dinein', 'صالة'], ['pickup', 'استلام']] : [['delivery', 'توصيل'], ['pickup', 'استلام']];
 
@@ -146,7 +162,7 @@
     return out;
   }
   function openOpts(it) {
-    state.optFor = it; state.chosen = {}; state.sizeSel = it.sizes ? null : 0;
+    state.optFor = it; state.chosen = {}; state.note = ''; state.sizeSel = it.sizes ? null : 0;
     state.sheet = true; renderSheet();
   }
   function sizeWord(l) { return l === 'S' ? 'سنجل' : l === 'D' ? 'دبل' : l; }
@@ -155,6 +171,9 @@
 
   function renderHead() {
     document.getElementById('cHours').textContent = S.hours || '';
+    const etaEl = document.getElementById('cEta');
+    if (state.type === 'delivery') { etaEl.innerHTML = 'التوصيل في حوالي <b>' + ETA + ' دقيقة</b>'; etaEl.style.display = 'inline-block'; }
+    else { etaEl.innerHTML = ''; etaEl.style.display = 'none'; }
     document.getElementById('cTypes').innerHTML = types.map(([id, label]) =>
       `<button class="cn-type ${state.type === id ? 'on' : ''}" data-type="${id}">${label}</button>`).join('');
     document.getElementById('cCats').innerHTML = [{ id: 'all', name: 'كل الأقسام' }].concat(DB.cats)
@@ -199,11 +218,21 @@
       return;
     }
     if (state.done) {
+      const d = state.done;
+      const etaTxt = d.type === 'delivery' ? 'توصيل — حوالي ' + (d.eta || ETA) + ' دقيقة' : d.type === 'pickup' ? 'استلام من الفرع' : 'صالة — ترابيزة ' + (d.table || '');
       root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
-        <div class="cn-done"><div class="big">#${state.done.code}</div>
-          <p>وصل أوردرك للمطبخ. ${state.type === 'delivery' ? 'هنكلمك على ' + esc(state.phone) : 'استلم من الفرع'}</p>
-          <p style="font-weight:800;margin-top:10px">الإجمالي ${money(state.done.total)}</p></div>
-        <div class="cn-form"><button class="cn-btn ghost" style="width:100%" data-close="1">تم</button></div></div></div>`;
+        <div class="cn-done">
+          <div class="cn-done-ic">✓</div>
+          <div class="cn-done-title">تم استلام أوردرك</div>
+          <div class="cn-done-code">#${d.code}</div>
+          <div class="cn-done-rows">
+            <div><span>نوع الأوردر</span><b>${etaTxt}</b></div>
+            <div><span>الإجمالي</span><b>${money(d.total)}</b></div>
+            <div><span>الدفع</span><b>كاش عند الاستلام</b></div>
+          </div>
+          <p>${d.type === 'delivery' ? 'المطبخ استلم الطلب وهنكلمك على ' + esc(state.phone || '') : 'المطبخ استلم الطلب'}</p>
+        </div>
+        <div class="cn-form"><button class="cn-btn" style="width:100%" data-close="1">رجوع للمنيو</button></div></div></div>`;
       return;
     }
     if (state.optFor) {
@@ -226,13 +255,16 @@
               const on = (state.chosen[g.id] || []).indexOf(c.id) >= 0;
               return `<button class="${on ? 'on' : ''}" data-opt="${g.id}:${c.id}">${esc(c.name)}${c.price ? ' +' + EGP(c.price) : ''}</button>`;
             }).join('')}</div></div>`).join('')}
+          <div class="cn-field"><label>ملاحظة على الصنف <span style="font-weight:600;color:#a3937f">(اختياري)</span></label>
+            <textarea id="fNote" class="cn-note" rows="2" maxlength="120" placeholder="من غير مخلل، صوص زيادة، تقطيع...">${esc(state.note || '')}</textarea>
+            <div class="cn-note-hint">الملاحظة بتوصل للمطبخ مع الصنف ده بالظبط</div></div>
         </div>
         <div class="cn-total"><span>الإجمالي</span><span>${money(total)}</span></div>
         <div class="cn-form"><button class="cn-btn" style="width:100%" data-optadd="1" ${ok ? '' : 'disabled'}>أضف للسلة${ok ? ' — ' + money(total) : (base == null ? ' — اختار الحجم' : ' — اختار ' + esc(gs.filter(g => g.required && !(state.chosen[g.id] || []).length).map(g => g.name).join(' و ')))}</button></div>
       </div></div>`;
       return;
     }
-    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div>${(l.opts || []).length ? `<div class="cn-line-sub" style="opacity:.85">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}<div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
+    const lines = state.cart.map(l => `<div class="cn-line"><div class="cn-line-main"><div class="cn-line-name">${esc(l.name)}</div>${(l.opts || []).length ? `<div class="cn-line-sub" style="opacity:.85">${l.opts.map(o => esc(o.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="cn-line-sub" style="color:#8f020a">📝 ${esc(l.note)}</div>` : ''}<div class="cn-line-sub">${EGP(l.price)} ج.م</div></div>
       <div class="cn-qty"><button data-dec="${l.id}">−</button><span>${l.qty}</span><button data-inc="${l.id}">+</button></div></div>`).join('');
     root.innerHTML = `<div class="cn-bg"><div class="cn-sheet">
       <div class="cn-sheet-head"><h3>سلة الطلب</h3><button class="cn-x" data-close="1">✕</button></div>
@@ -244,10 +276,8 @@
           <div class="cn-field"><label>العنوان</label><textarea id="fAddr" rows="2" placeholder="الشارع وعلامة مميزة">${esc(state.address)}</textarea></div>`
         : `<div class="cn-field"><label>الاسم</label><input id="fName" value="${esc(state.name)}" placeholder="اسمك"></div>
            <div class="cn-field"><label>الموبايل</label><input id="fPhone" value="${esc(state.phone)}" inputmode="tel" placeholder="01xxxxxxxxx"></div>`}
-        <div class="cn-field"><label>طريقة الدفع</label><div class="cn-pay">
-          <button class="${state.pay === 'cash' ? 'on' : ''}" data-pay="cash">كاش عند الاستلام</button>
-          <button class="${state.pay === 'card' ? 'on' : ''}" data-pay="card">كارد أونلاين</button>
-        </div></div>
+        ${state.type === 'delivery' ? `<div class="cn-eta-line">وقت التوصيل التقريبي: حوالي <b>${ETA} دقيقة</b></div>` : ''}
+        <div class="cn-field"><label>الدفع</label><div class="cn-pay-note">كاش عند الاستلام — الدفع أونلاين هيتاح قريبًا</div></div>
       </div>
       <div class="cn-total"><span>الإجمالي</span><span>${money(subtotal())}</span></div>
       <div class="cn-form"><button class="cn-btn ghost" style="width:100%;margin-bottom:8px" data-call="1">🔔 نداء الويتر</button><button class="cn-btn" style="width:100%" data-send="1" ${state.cart.length ? '' : 'disabled'}>تأكيد الطلب</button></div>
@@ -259,9 +289,7 @@
   function addItem(id) {
     const it = DB.items.find(x => x.id === id);
     if (!it) return;
-    if (it.sizes || optsOf(it).length) { openOpts(it); return; }
-    state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), itemId: it.id, name: it.name, price: it.price, qty: 1, opts: [] });
-    renderBar(); renderSheet();
+    openOpts(it); // كل صنف بيفتح شاشة التفاصيل عشان العميل يقدر يكتب ملاحظة
   }
 
   document.addEventListener('click', e => {
@@ -291,15 +319,23 @@
       const picked = chosenList(it);
       const total = base + picked.reduce((s, c) => s + c.price, 0);
       const nm = it.name + (sizes.length && state.sizeSel != null ? ' (' + sizeWord(sizes[state.sizeSel].label) + ')' : '');
-      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), itemId: it.id, name: nm, price: total, qty: 1, opts: picked.map(c => ({ gname: c.gname, cname: c.cname, price: c.price })) });
-      state.optFor = null; state.sheet = false; state.chosen = {};
+      state.cart.push({ id: 'l' + Date.now() + Math.random().toString(16).slice(2), itemId: it.id, name: nm, price: total, qty: 1, opts: picked.map(c => ({ gname: c.gname, cname: c.cname, price: c.price })), note: (state.note || '').trim() });
+      state.optFor = null; state.sheet = false; state.chosen = {}; state.note = '';
       renderBar(); renderSheet();
     }
-    else if (t.dataset.close) { state.optFor = null; state.sheet = false; renderSheet(); }
+    else if (t.dataset.close) {
+      state.optFor = null; state.sheet = false;
+      if (state.done) { state.done = null; state.cart = []; state.note = ''; renderBar(); }
+      renderSheet();
+    }
     else if (t.dataset.send) { send(); }
     else if (t.dataset.call) { sendCall(); }
   });
-  document.getElementById('cOpen').addEventListener('click', () => { state.sheet = true; renderSheet(); });
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'fNote') state.note = e.target.value; });
+  document.getElementById('cOpen').addEventListener('click', () => {
+    if (state.done) { state.done = null; state.cart = []; state.note = ''; renderBar(); }
+    state.sheet = true; renderSheet();
+  });
 
   function capture() {
     const n = document.getElementById('fName'), p = document.getElementById('fPhone'), a = document.getElementById('fAddr');
@@ -330,8 +366,8 @@
     try {
       const KEY = (typeof STORE_KEY === 'string') ? STORE_KEY : 'fryer_restaurant_v1';
       const raw = localStorage.getItem(KEY);
-      if (!raw) return;
-      const st = JSON.parse(raw);
+      const st = raw ? JSON.parse(raw) : (typeof defaultState === 'function' ? defaultState() : null);
+      if (!st) return;
       st.calls = st.calls || [];
       st.calls.push({ id: 'c' + Date.now(), table: table || 1, at: new Date().toISOString(), status: 'open' });
       localStorage.setItem(KEY, JSON.stringify(st));
@@ -343,18 +379,19 @@
     try {
       const KEY = (typeof STORE_KEY === 'string') ? STORE_KEY : 'fryer_restaurant_v1';
       const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const st = JSON.parse(raw);
+      const st = raw ? JSON.parse(raw) : (typeof defaultState === 'function' ? defaultState() : null);
+      if (st) {
         st.orders = st.orders || [];
-        const ord = { id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: state.pay, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ id: l.itemId || null, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [] })) };
+        const ord = { id: 'o' + Date.now(), code, source: 'qr', type: state.type, status: 'new', paid: false, payment: 'cash', etaMinutes: state.type === 'delivery' ? ETA : 0, etaAt: state.type === 'delivery' ? new Date(Date.now() + ETA * 60000).toISOString() : null, total, subtotal: total, fee: 0, createdAt: new Date().toISOString(), customer: { name: state.name, phone: state.phone, address: state.address }, table: table || null, lines: state.cart.map(l => ({ id: l.itemId || null, name: l.name, price: l.price, qty: l.qty, opts: l.opts || [], note: l.note || '' })) };
         st.orders.unshift(ord);
         if (typeof deductForOrder === 'function') deductForOrder(st, ord);
         localStorage.setItem(KEY, JSON.stringify(st));
       }
     } catch (e) {}
-    state.done = { code, total };
+    state.done = { code, total, type: state.type, eta: ETA, table: table || null };
     state.sending = false;
-    renderSheet();
+    state.cart = []; state.note = '';
+    renderBar(); renderSheet();
   }
 
   function send() {
@@ -363,19 +400,20 @@
     if (!state.phone) { alert('اكتب رقم الموبايل'); return; }
     if (state.type === 'delivery' && !state.address) { alert('اكتب عنوان التوصيل'); return; }
     const total = subtotal();
-    const lines = state.cart.map(l => ({ name: l.name, price: l.price, qty: l.qty }));
+    const lines = state.cart.map(l => ({ name: l.name, price: l.price, qty: l.qty, note: l.note || '', opts: (l.opts || []).map(o => o.cname) }));
     const base = (((S.apiBase || '') + '').trim().replace(/\/+$/, '')) || BRIDGE_DEFAULT;
     state.sending = true;
     renderSheet();
     fetch(base + '/api/public/orders', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: state.type, table: table || null, payment: state.pay === 'card' ? 'card' : 'cash', customer: { name: state.name, phone: state.phone, address: state.address }, lines: lines })
+      body: JSON.stringify({ type: state.type, table: table || null, payment: 'cash', etaMinutes: state.type === 'delivery' ? ETA : 0, customer: { name: state.name, phone: state.phone, address: state.address }, lines: lines })
     }).then(r => r.json().then(d => ({ ok: r.ok, d: d }))).then(res => {
       if (res.ok && res.d && res.d.ok) {
-        state.done = { code: res.d.code, total: res.d.total };
+        state.done = { code: res.d.code, total: res.d.total, type: state.type, eta: ETA, table: table || null };
         state.sending = false;
-        renderSheet();
+        state.cart = []; state.note = '';
+        renderBar(); renderSheet();
       } else { saveLocal(total); }
     }).catch(() => { saveLocal(total); });
   }
