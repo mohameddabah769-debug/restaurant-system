@@ -237,6 +237,7 @@ function pageHome() {
 }
 
 function orderCard(o, compact) {
+  const etaM = Number(o.etaMinutes || (DB.settings && DB.settings.deliveryEta) || 0);
   return `<div class="order" style="border:0;border-radius:0;box-shadow:none;border-bottom:1px solid #f4eee5">
     <div class="order-top">
       <div>
@@ -245,8 +246,9 @@ function orderCard(o, compact) {
       </div>
       <div class="row-price">${EGP(o.total)}</div>
     </div>
-    ${compact ? '' : `<div class="order-lines">${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? `<div class="row-sub opts">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}</span><span>${EGP(l.price * l.qty)}</span></div>`).join('')}</div>`}
+    ${compact ? '' : `<div class="order-lines">${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? `<div class="row-sub opts">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="row-sub opts" style="color:#8f020a">📝 ${esc(l.note)}</div>` : ''}</span><span>${EGP(l.price * l.qty)}</span></div>`).join('')}</div>`}
     ${!compact && o.type === 'delivery' && o.customer.address ? `<div class="order-meta">${esc(o.customer.address)}</div>` : ''}
+    ${o.type === 'delivery' && etaM ? `<div class="order-meta">توصيل تقريبي <b>${etaM} دقيقة</b>${o.etaAt ? ' — الوعد ' + new Date(o.etaAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}
     <div class="order-actions">
       ${o.status === 'new' ? `<button class="btn sm primary" data-act="status" data-id="${o.id}" data-v="preparing">بدء التحضير</button>` : ''}
       ${o.status === 'preparing' ? `<button class="btn sm primary" data-act="status" data-id="${o.id}" data-v="${o.type === 'delivery' ? 'out' : 'delivered'}">${o.type === 'delivery' ? 'خرج مع الدليفري' : 'جاهز للاستلام'}</button>` : ''}
@@ -423,7 +425,8 @@ function pagePos() {
               <div class="field"><label>اسم العميل</label><input id="posName" value="${esc(p.name)}" placeholder="اسم العميل"></div>
               <div class="field"><label>رقم الموبايل</label><input id="posPhone" value="${esc(p.phone)}" placeholder="01xxxxxxxxx" oninput="var h=document.getElementById('ptsHint'); if(h) h.textContent=custPoints(this.value);"></div>
               ${p.type === 'dinein' ? `<div class="field"><label>رقم الترابيزة</label><select id="posTable">${Array.from({ length: DB.tables || 25 }, (_, i) => i + 1).map(n => `<option value="${n}" ${p.table === n ? 'selected' : ''}>ترابيزة ${n}</option>`).join('')}</select></div>` : ''}
-              ${p.type === 'delivery' ? `<div class="field"><label>العنوان</label><input id="posAddress" value="${esc(p.address)}" placeholder="الشارع وعلامة مميزة"></div>` : ''}
+              ${p.type === 'delivery' ? `<div class="field"><label>العنوان</label><input id="posAddress" value="${esc(p.address)}" placeholder="الشارع وعلامة مميزة"></div>
+              <div class="row-sub" style="margin:-4px 0 10px">وقت التوصيل اللي بيظهر للعميل: <b>${Number(DB.settings.deliveryEta || 0)} دقيقة</b> — من الإعدادات</div>` : ''}
               <div class="field"><label>خصم على الفاتورة</label>
                 <div class="seg">${[['amount', 'مبلغ'], ['pct', 'نسبة %']].map(t => `<button class="${p.discountType === t[0] ? 'active' : ''}" data-act="posDiscType" data-id="${t[0]}">${t[1]}</button>`).join('')}</div>
                 <input id="posDisc" type="number" value="${Number(p.discount || 0)}" placeholder="0">
@@ -779,6 +782,7 @@ function pageSettings() {
       <div class="field"><label>الفرع التاني — العنوان</label><input id="setAddress" value="${esc(s.address)}"></div>
       <div class="field"><label>الفرع التاني — التليفون</label><input id="setPhone" value="${esc(s.phone)}"></div>
       <div class="field"><label>رسوم التوصيل (ج.م)</label><input id="setFee" type="number" value="${s.fee}"></div>
+      <div class="field"><label>وقت التوصيل التقريبي (دقايق)</label><input id="setEta" type="number" min="0" value="${Number(s.deliveryEta || 0)}"><div class="row-sub">الرقم ده هو اللي بيظهر للعميل في منيو الأونلاين وفي تأكيد الأوردر، وبيتطبع على الفاتورة.</div></div>
       <div class="field"><label>المحطة المسؤولة عن كل قسم</label>
       <div class="stack">
         ${(DB.cats || []).map(c => `<div class="row"><div class="row-main"><div class="row-name">${esc(c.name)}</div></div>
@@ -1228,6 +1232,7 @@ document.addEventListener('click', e => {
       s.phone = $('#setPhone').value.trim();
       s.address = $('#setAddress').value.trim();
       s.fee = Number($('#setFee').value) || 0;
+      const etaEl = $('#setEta'); if (etaEl) s.deliveryEta = Math.max(0, Number(etaEl.value) || 0);
       const tx = $('#setTax'); if (tx) s.taxRate = Number(tx.value) || 0;
       const sv = $('#setService'); if (sv) s.serviceRate = Number(sv.value) || 0;
       s.minOrder = Number($('#setMin').value) || 0;
@@ -1475,7 +1480,7 @@ function printOrder(order) {
       ${order.paid ? `<div style="font-size:11px">مدفوع${order.paidBy ? ' — ' + esc(order.paidBy) : ''}${order.paidAt ? ' — ' + new Date(order.paidAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}
       ${order.splitOf ? `<div style="font-size:11px">جزء من فاتورة #${orig.code || ''}</div>` : ''}
       <hr>
-      <table>${(order.lines || []).map(l => `<tr><td>${esc(l.name)}${l.opts && l.opts.length ? '<div style="font-size:9px">' + l.opts.map(o => esc(o.cname)).join(' · ') + '</div>' : ''}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
+      <table>${(order.lines || []).map(l => `<tr><td>${esc(l.name)}${l.opts && l.opts.length ? '<div style="font-size:9px">' + l.opts.map(o => esc(o.cname)).join(' · ') + '</div>' : ''}${l.note ? '<div style="font-size:9px;font-weight:bold">ملاحظة: ' + esc(l.note) + '</div>' : ''}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
       <hr>
       <table>
         <tr><td style="font-weight:bold">الإجمالي</td><td style="text-align:left;font-weight:bold">${order.total} ج.م</td></tr>
@@ -1497,8 +1502,9 @@ function printOrder(order) {
     <div style="font-size:11px">${when}</div>
     <div style="font-size:11px">العميل: ${esc(order.customer.name || '')} ${esc(order.customer.phone || '')}</div>
     ${order.customer.address ? `<div style="font-size:11px">${esc(order.customer.address)}</div>` : ''}
+    ${order.type === 'delivery' && Number(order.etaMinutes || s.deliveryEta || 0) ? `<div style="font-size:11px">التوصيل التقريبي: ${Number(order.etaMinutes || s.deliveryEta || 0)} دقيقة${order.etaAt ? ' — الوعد ' + new Date(order.etaAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}
     <hr>
-    <table>${order.lines.map(l => `<tr><td>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? '<div style="font-size:9px">' + l.opts.map(o => esc(o.cname)).join(' · ') + '</div>' : ''}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
+    <table>${order.lines.map(l => `<tr><td>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? '<div style="font-size:9px">' + l.opts.map(o => esc(o.cname)).join(' · ') + '</div>' : ''}${l.note ? '<div style="font-size:9px;font-weight:bold">ملاحظة: ' + esc(l.note) + '</div>' : ''}</td><td style="text-align:left">${l.price * l.qty}</td></tr>`).join('')}</table>
     <hr>
     <table>
       <tr><td>الإجمالي الفرعي</td><td style="text-align:left">${order.subtotal}</td></tr>
