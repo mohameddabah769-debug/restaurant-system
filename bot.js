@@ -207,7 +207,7 @@ const Bot = (() => {
           customer: { name: state.name || saved.name || 'عميل واتساب', phone, address: state.type === 'delivery' ? state.address : '' },
           lines: state.cart.map(l => ({ id: l.id, name: l.name, price: l.price, qty: l.qty }))
         });
-        push(`تم تسجيل أوردرك ✅\nرقم الأوردر: #${order.code}\nالإجمالي: ${money(order.total)} (الدفع كاش عند الاستلام)\n\n${state.type === 'delivery' ? 'المطبخ استلمه وبنجهزه، المتوقع يوصلك في ٣٥–٤٥ دقيقة.' : 'المطبخ استلمه، وجاهز للاستلام في ٢٠–٣٠ دقيقة.'}\nلو حبيت تعرف حالته اكتب: فين الأوردر.`);
+        push(`تم تسجيل أوردرك ✅\nرقم الأوردر: #${order.code}\nالإجمالي: ${money(order.total)} (الدفع كاش عند الاستلام)\n\n${state.type === 'delivery' ? 'المطبخ استلمه وبنجهزه، المتوقع يوصلك في حوالي ' + (Number(s.deliveryEta || 0) || 40) + ' دقيقة.' : 'المطبخ استلمه، وجاهز للاستلام في ٢٠–٣٠ دقيقة.'}\nلو حبيت تعرف حالته اكتب: فين الأوردر.`);
         reset(state);
         return replies;
       }
