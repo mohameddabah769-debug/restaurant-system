@@ -1,5 +1,5 @@
 /* القلاية — Service Worker للعمل أوفلاين */
-const CACHE = 'qalaya-v6';
+const CACHE = 'qalaya-v7';
 const ASSETS = [
   './',
   './index.html',
