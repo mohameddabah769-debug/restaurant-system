@@ -66,19 +66,20 @@ function seedMenu() {
     ['2 موتزريلا ستيك', 'additions', 35, ''],
     ['تشيز فرايز', 'additions', 45, '']
   ];
-  return {
-    cats,
-    items: raw.map((it, i) => ({
-      id: 'it' + (i + 1),
-      name: it[0],
-      cat: it[1],
-      price: it[2],
-      desc: it[3],
-      sizes: it[4] || null,
-      opts: defaultOptsFor(it[1]),
-      available: true
-    }))
-  };
+  const items = raw.map((it, i) => ({
+    id: 'it' + (i + 1),
+    name: it[0],
+    cat: it[1],
+    price: it[2],
+    desc: it[3],
+    sizes: it[4] || null,
+    opts: defaultOptsFor(it[1]),
+    available: true
+  }));
+  // تشكن تشيز فرايز بييجي بصوص الجبنة جاهز — من غير اختيار صوص
+  const noSauce = items.find(x => x.id === 'it5');
+  if (noSauce) noSauce.opts = [];
+  return { cats, items };
 }
 
 const STOCK_COST = { st1: 180, st2: 320, st3: 95, st4: 85, st5: 240, st6: 4, st7: 3, st8: 35, st9: 65, st10: 1.5 };
@@ -258,6 +259,7 @@ function deductForOrder(s, order) {
 function defaultState() {
   const menu = seedMenu();
   return {
+    schemaVersion: 2,
     settings: {
       name: 'القلاية',
       nameEn: 'FRYER',
@@ -268,6 +270,7 @@ function defaultState() {
       address: 'سوهاج الجديدة مول داون تاون',
       address2: 'شارع مستشفى الهلال بجوار الخلاط و فروت آند زلابيا',
       fee: 0,
+      deliveryEta: 40,
       minOrder: 0,
       hours: 'OPEN DAILY 11 am - 2 am',
       botGreeting: 'أهلاً بيك في القلاية 🍔 تحب تشوف المنيو ولا تطلب على طول؟',
@@ -357,9 +360,15 @@ function loadState() {
     const RATES = { 'مدير': 60, 'كاشير': 35, 'شيف مطبخ': 45, 'ويتر': 30, 'دليفري': 30 };
     (s.staff || []).forEach(x => { if (x && x.rate == null) x.rate = RATES[x.role] != null ? RATES[x.role] : 30; });
     (s.waste || []).forEach(w => { if (w && !w.branchId) w.branchId = s.branchId; });
+    if ((Number(s.schemaVersion) || 0) < 2) {
+      const noSauce = (s.items || []).find(x => x && x.id === 'it5');
+      if (noSauce && Array.isArray(noSauce.opts)) noSauce.opts = noSauce.opts.filter(g => g && g.id !== 'sauce');
+      s.schemaVersion = 2;
+    }
     s.settings = s.settings || {};
     if (s.settings.taxRate == null) s.settings.taxRate = 14;
     if (s.settings.serviceRate == null) s.settings.serviceRate = 12;
+    if (s.settings.deliveryEta == null) s.settings.deliveryEta = 40;
     return s;
   } catch (e) { return defaultState(); }
 }
@@ -463,9 +472,12 @@ function createOrder(o) {
   const taxable = Math.max(0, subtotal - discount);
   const tax = Math.round(taxable * (Number(DB.settings.taxRate) || 0)) / 100;
   const service = Math.round(taxable * (Number(DB.settings.serviceRate) || 0)) / 100;
+  const etaMinutes = o.type === 'delivery' ? Math.max(0, Number(o.etaMinutes != null ? o.etaMinutes : (DB.settings.deliveryEta || 0)) || 0) : 0;
+  const etaAt = etaMinutes ? new Date(Date.now() + etaMinutes * 60000).toISOString() : null;
   const order = {
     id: 'o' + code, code, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     type: o.type, status: 'new', payment: o.payment || 'cash', source: o.source || 'cashier',
+    etaMinutes, etaAt,
     table: o.table || null, staffId: o.staffId || null, shiftId: o.shiftId || null, branchId: o.branchId || DB.branchId || null, paid: !!o.paid,
     customer: o.customer || { name: 'عميل', phone: '', address: '' },
     lines: o.lines, subtotal, fee, discount, discountType, tax, service, total: taxable + fee + tax + service,
