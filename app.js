@@ -246,7 +246,7 @@ function orderCard(o, compact) {
       </div>
       <div class="row-price">${EGP(o.total)}</div>
     </div>
-    ${compact ? '' : `<div class="order-lines">${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? `<div class="row-sub opts">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="row-sub opts" style="color:#8f020a">📝 ${esc(l.note)}</div>` : ''}</span><span>${EGP(l.price * l.qty)}</span></div>`).join('')}</div>`}
+    ${compact ? '' : `<div class="order-lines">${o.lines.map(l => `<div><span>${l.qty} × ${esc(l.name)}${l.opts && l.opts.length ? `<div class="row-sub opts">${l.opts.map(x => esc(x.cname)).join(' · ')}</div>` : ''}${l.note ? `<div class="row-sub opts" style="color:#8f020a">ملاحظة: ${esc(l.note)}</div>` : ''}</span><span>${EGP(l.price * l.qty)}</span></div>`).join('')}</div>`}
     ${!compact && o.type === 'delivery' && o.customer.address ? `<div class="order-meta">${esc(o.customer.address)}</div>` : ''}
     ${o.type === 'delivery' && etaM ? `<div class="order-meta">توصيل تقريبي <b>${etaM} دقيقة</b>${o.etaAt ? ' — الوعد ' + new Date(o.etaAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''}</div>` : ''}
     <div class="order-actions">
