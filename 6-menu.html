@@ -277,7 +277,7 @@
         : `<div class="cn-field"><label>الاسم</label><input id="fName" value="${esc(state.name)}" placeholder="اسمك"></div>
            <div class="cn-field"><label>الموبايل</label><input id="fPhone" value="${esc(state.phone)}" inputmode="tel" placeholder="01xxxxxxxxx"></div>`}
         ${state.type === 'delivery' ? `<div class="cn-eta-line">وقت التوصيل التقريبي: حوالي <b>${ETA} دقيقة</b></div>` : ''}
-        <div class="cn-field"><label>الدفع</label><div class="cn-pay-note">كاش عند الاستلام — الدفع أونلاين هيتاح قريبًا</div></div>
+        <div class="cn-field"><label>الدفع</label><div class="cn-pay-note">كاش عند الاستلام</div></div>
       </div>
       <div class="cn-total"><span>الإجمالي</span><span>${money(subtotal())}</span></div>
       <div class="cn-form"><button class="cn-btn ghost" style="width:100%;margin-bottom:8px" data-call="1">🔔 نداء الويتر</button><button class="cn-btn" style="width:100%" data-send="1" ${state.cart.length ? '' : 'disabled'}>تأكيد الطلب</button></div>
